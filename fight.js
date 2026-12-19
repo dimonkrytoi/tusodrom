@@ -19,7 +19,13 @@ class Nav{constructor(parts,W,H){this.W=W;this.H=H;const n=this.b=new Uint8Array
   go(p,tx,tz,v){const f=this.field(tx,tz),W=this.W;if(!this.free(p[0],p[2])){const q=this.near(p[0],p[2]);p[0]=q[0];p[2]=q[1]}const x=Math.round(p[0]),z=Math.round(p[2]);let best=null,bv=1e9;for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++){const j=this.i(x+a,z+c);if(j<0||this.b[j]||f[j]<0)continue;if(a&&c&&(!this.free(x+a,z)||!this.free(x,z+c)))continue;const s=f[j]+(a&&c?.4:0);if(s<bv){bv=s;best=[x+a,z+c]}}if(!best)return true;const dx=best[0]-p[0],dz=best[1]-p[2],d=Math.hypot(dx,dz);if(d>.05){const k=Math.min(1,v/d);p[0]=f2(p[0]+dx*k);p[2]=f2(p[2]+dz*k);p[3]=f2(Math.atan2(dx,dz))}return f[this.i(p[0],p[2])]<=0}}
 
 // ── карта пряток: городок 132 на 132 ──
-const HIDE=(()=>{const P=[floor(132,132,'#8fd672')],bush=[],tree=[];const R=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(4242);const wall=(x,z,w,d,c,h=3.6)=>P.push(b(x,z,w,d,h,c));
+const rng=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+// карта готова: сетка для ботов и список укромных углов
+const done=(P,bush,tree,n,zone,min=24)=>{const nav=new Nav(P,n,n),home=nav.field(...nav.near(0,0)),spots=[],e=n/2-4;for(let x=-e;x<=e;x++)for(let z=-e;z<=e;z++){if(!nav.free(x,z)||home[nav.i(x,z)]<min)continue;let c=0;for(let a=-1;a<=1;a++)for(let d=-1;d<=1;d++)if(!nav.free(x+a,z+d))c++;if(c>=5)spots.push([x,z])}for(const q of bush)if(home[nav.i(q[0],q[1])]>0)spots.push([Math.round(q[0]),Math.round(q[1])],[Math.round(q[0]),Math.round(q[1])]);return{parts:P,bush,tree,nav,spots,half:n/2,zone}};
+const room4=(P,x,z,w,d,c,side,h=3.4,g=2.6)=>{const H=(zz,open)=>{if(open){const l=(w-g)/2;P.push(b(x-g/2-l/2,zz,l,.5,h,c),b(x+g/2+l/2,zz,l,.5,h,c))}else P.push(b(x,zz,w,.5,h,c))},V=(xx,open)=>{if(open){const l=(d-g)/2;P.push(b(xx,z-g/2-l/2,.5,l,h,c),b(xx,z+g/2+l/2,.5,l,h,c))}else P.push(b(xx,z,.5,d,h,c))};H(z-d/2,side.includes('n'));H(z+d/2,side.includes('s'));V(x-w/2,side.includes('w'));V(x+w/2,side.includes('e'))};
+const edge=(P,n,c,h=6)=>{const e=n/2-.5;P.push(b(0,-e,n,1,h,c),b(0,e,n,1,h,c),b(-e,0,1,n,h,c),b(e,0,1,n,h,c))};
+const fits=(P,x,z,w,d,m=.9)=>P.slice(1).every(q=>q.s[1]<.2||q.p[1]-q.s[1]/2>2.2||Math.abs(q.p[0]-x)>q.s[0]/2+w/2+m||Math.abs(q.p[2]-z)>q.s[2]/2+d/2+m);
+const MAPS={town(){const P=[floor(132,132,'#8fd672')],bush=[],tree=[],R=rng(4242);const wall=(x,z,w,d,c,h=3.6)=>P.push(b(x,z,w,d,h,c));
   for(const[x,z,w,d]of[[0,-65.5,132,1],[0,65.5,132,1],[-65.5,0,1,132],[65.5,0,1,132]])wall(x,z,w,d,'#b79bff',6);
   // дороги крест-накрест и площадь
   P.push(b(0,0,9,130,.04,'#6b6380'),b(0,0,130,9,.05,'#6b6380'),b(0,0,20,20,.08,'#fff4d6'));
@@ -36,9 +42,62 @@ const HIDE=(()=>{const P=[floor(132,132,'#8fd672')],bush=[],tree=[];const R=(s=>
   for(let i=0;i<4;i++)for(let j=0;j<3;j++)P.push(b(18+i*12,42+j*9,1.3,1.3,5,'#9aa5b8'));P.push(b(36,51,40,22,.5,'#c4cede',5));for(let i=0;i<15;i++)P.push(b(58.5,34+i*.9,2.6,.95,.36*(i+1),'#ffb15c'));for(const[x,z,w,d,h]of[[24,46,5,1,2.6],[30,55,1,7,2.6],[42,47,7,1,2.6],[47,56,1,6,2.6],[36,60,6,1,2.6],[21,56,3,3,1.6],[40,52,2.4,2.4,2],[52,44,3,2,1.4]])P.push(b(x,z,w,d,h,'#ffd02e'));
   for(const[x,z,w,d,h]of[[26,48,3,3,1.6],[46,55,4,2,2],[36,44,2,5,1.4]])P.push(b(x,z,w,d,h,'#ff7a1a',5.5));
   for(const s of[-1,1]){P.push(b(s*7.5,7.5,2,2,1.2,'#b79bff'),b(s*7.5,-7.5,2,2,1.2,'#ff8fb1'))}
-  for(let i=0;i<46;i++){const x=f2(-62+R()*124),z=f2(-62+R()*124);if(Math.abs(x)<12&&Math.abs(z)<12)continue;if(P.slice(4).every(q=>q.s[1]<.2||Math.abs(q.p[0]-x)>q.s[0]/2+1.3||Math.abs(q.p[2]-z)>q.s[2]/2+1.3))bush.push([x,z,f2(1.3+R()*.5)])}
-  const nav=new Nav(P,132,132),home=nav.field(0,0),spots=[];for(let x=-62;x<=62;x++)for(let z=-62;z<=62;z++){if(!nav.free(x,z)||home[nav.i(x,z)]<24)continue;let c=0;for(let a=-1;a<=1;a++)for(let d=-1;d<=1;d++)if(!nav.free(x+a,z+d))c++;if(c>=5)spots.push([x,z])}for(const q of bush)if(home[nav.i(q[0],q[1])]>0)spots.push([Math.round(q[0]),Math.round(q[1])],[Math.round(q[0]),Math.round(q[1])]);
-  return{parts:P,bush,tree,nav,spots}})();
+  const put=(x,z,w,d,L)=>{if(!fits(P,x,z,w,d))return 0;P.push(...L);return 1};
+  // прилавки у площади, машины вдоль дорог, фонари
+  for(const[x,z,c]of[[14.5,14.5,'#dc1f57'],[-14.5,14.5,'#2fa866'],[14.5,-14.5,'#2f7bff'],[-14.5,-14.5,'#ff7a1a']])P.push(b(x,z,4.4,.8,1.15,'#c98b4f'),b(x,z+1.6,4.4,.5,1.15,'#a8703f'),b(x-2,z+.8,.3,2,2.7,'#8a5a3a'),b(x+2,z+.8,.3,2,2.7,'#8a5a3a'),b(x,z+.8,5,3,.25,c,2.7));
+  const car=(x,z,c,r)=>{const w=r?4.4:2.1,d=r?2.1:4.4;return put(x,z,w,d,[b(x,z,w,d,.95,c,.25),b(x,z,r?2.3:1.8,r?1.8:2.3,.75,'#cfe8ff',1.2),b(x+(r?1.3:0),z+(r?0:1.3),r?.8:2.3,r?2.3:.8,.6,'#1c1633'),b(x-(r?1.3:0),z-(r?0:1.3),r?.8:2.3,r?2.3:.8,.6,'#1c1633')])};
+  for(let i=0;i<13;i++){const q=18+i*3.4+R()*2,c=['#dc1f57','#ffd02e','#2f7bff','#f4f1fa','#8c6bff','#2fa866'][i%6],s=i%2?1:-1;i%4<2?car(s*q,(R()<.5?1:-1)*3.1,c,1):car((R()<.5?1:-1)*3.1,s*q,c,0)}
+  for(let i=-56;i<=56;i+=14)for(const s of[-1,1])if(Math.abs(i)>12){put(i,s*5.6,.4,.4,[b(i,s*5.6,.35,.35,4.4,'#3a3357'),b(i,s*5,.5,1.4,.25,'#ffe36b',4.4)])}
+  // детская площадка, туалеты, сено и бочки россыпью
+  for(const[x,z]of[[-28,-9.5],[28,9.5],[-9.5,30]])put(x,z,5,3,[b(x-1.2,z,2.2,2.2,2.6,'#7ad7ff'),b(x+1.2,z,2.2,2.2,2.6,'#ff8fb1'),b(x,z,5,2.8,.2,'#f4f1fa',2.6)]);
+  for(let i=0;i<120;i++){const x=f2(-60+R()*120),z=f2(-60+R()*120),k=R();if(Math.abs(x)<9&&Math.abs(z)<9||Math.abs(x)<5.5||Math.abs(z)<5.5)continue;if(k<.3)put(x,z,2.4,1.7,[b(x,z,2.4,1.7,1.5,'#e8c14a'),b(x,z,2.45,.25,1.52,'#c99a2a')]);else if(k<.55)put(x,z,1.2,1.2,[b(x,z,1.1,1.1,1.5,'#2f7bff'),b(x,z,1.2,1.2,.15,'#1c1633',.7)]);else if(k<.72)put(x,z,1.4,1.4,[b(x,z,1.4,1.4,2.5,'#2fa866'),b(x,z,1.6,1.6,.2,'#f4f1fa',2.5)]);else if(k<.85)put(x,z,3.6,.6,[b(x,z,3.6,.6,1.6,'#b98b5a')])}
+  for(let i=0;i<46;i++){const x=f2(-62+R()*124),z=f2(-62+R()*124);if(Math.abs(x)<12&&Math.abs(z)<12)continue;if(P.slice(1).every(q=>q.s[1]<.2||Math.abs(q.p[0]-x)>q.s[0]/2+1.3||Math.abs(q.p[2]-z)>q.s[2]/2+1.3))bush.push([x,z,f2(1.3+R()*.5)])}
+  return done(P,bush,tree,132,q=>Math.abs(q[0])<11&&Math.abs(q[2])<11?'площадь':q[2]<0?(q[0]<0?'дома':'контейнеры'):(q[0]<0?'лабиринт':'парк и стройка'))},
+// торговый центр: магазины по краям, островки посередине
+mall(){const P=[floor(100,100,'#f7ead0')],bush=[],R=rng(77);edge(P,100,'#ff8fb1',5);for(let i=-4;i<=4;i++)P.push(b(i*11,0,.5,96,.03,'#e8d3a8'),b(0,i*11,96,.5,.03,'#e8d3a8'));P.push(b(0,0,22,22,.06,'#ffd9ec'));
+  const C=['#7ad7ff','#ffd02e','#b79bff','#8fe0b8','#ffb15c','#ff8fb1'];let n=0;
+  const shop=(x,z,w,d,side)=>{const k=n++,c=C[k%6];room4(P,x,z,w,d,c,side,3.6,4);const In=side==='s'?[0,1]:side==='n'?[0,-1]:side==='e'?[1,0]:[-1,0],U=(a,t,w2,d2,h,col,y)=>{const X=x+In[0]*a+In[1]*t,Z=z+In[1]*a+In[0]*t;P.push(In[0]?b(X,Z,d2,w2,h,col,y):b(X,Z,w2,d2,h,col,y))};
+    const D=(In[0]?w:d)/2,T=(In[0]?d:w)/2;
+    if(k%4===0)for(const t of[-6,-2,2,6])U(-1.5,t,1.1,8,2.3,['#c98b4f','#a8703f'][k%2]);
+    else if(k%4===1){for(let t=-T+2;t<T-1;t+=3.2){U(-D+1.9,t-1.4,.25,3.2,2.6,'#f4f1fa');U(-D+3.6,t+.45,1.2,.2,2.2,'#dc1f57',.25)}for(const t of[-5,5])U(1.5,t,3,1.4,1.2,'#8c6bff')}
+    else if(k%4===2){for(const t of[-6,0,6])for(const a of[-4.5,1]){U(a,t,2.6,2.6,1.15,'#ffffff');U(a,t,.9,.9,1.9,C[(k+3)%6])}U(-D+1.6,0,10,1,2,'#3a3357')}
+    else{for(const t of[-7,-3.5,3.5,7])U(-3,t,2.2,2.2,2.4,C[(n+t|0)%6<0?0:(n+t|0)%6]||'#2f7bff');U(2.5,-5,5,.9,1.4,'#a8703f');U(2.5,5,5,.9,1.4,'#a8703f');U(-D+1.2,0,6,1,2.6,'#5b4a8a')}};
+  for(const x of[-38,-13,13,38]){shop(x,-39,20,18,'s');shop(x,39,20,18,'n')}for(const z of[-14,14]){shop(-39,z,18,20,'e');shop(39,z,18,20,'w')}
+  for(const[x,z,c]of[[-18,-18,'#dc1f57'],[18,-18,'#2f7bff'],[-18,18,'#2fa866'],[18,18,'#ff7a1a']]){room4(P,x,z,7,7,c,x<0?'e':'w',1.5,2.2);P.push(b(x,z,8,8,.25,'#ffffff',3),b(x-3.4,z-3.4,.4,.4,3,c),b(x+3.4,z+3.4,.4,.4,3,c),b(x-3.4,z+3.4,.4,.4,3,c),b(x+3.4,z-3.4,.4,.4,3,c))}
+  for(const[x,z]of[[0,-20],[0,20],[-22,0],[22,0]])P.push(b(x,z,5,1.1,.9,'#c98b4f'),b(x,z+2.2,5,1.1,.9,'#c98b4f'));
+  for(const[x,z]of[[-13,-8],[13,8],[-8,-25],[8,25],[26,-3],[-26,3],[-9,13],[9,-13],[-27,-26],[27,26],[27,-26],[-27,26]])if(fits(P,x,z,1,1,.6)){P.push(b(x,z,1.5,1.5,.7,'#8a5a3a'));bush.push([x+1.6,z,1.4],[x-1.6,z,1.4])}
+  return done(P,bush,[],100,q=>Math.abs(q[0])<28&&Math.abs(q[2])<28?'центр зала':q[2]<-28?'магазины сверху':q[2]>28?'магазины снизу':q[0]<0?'магазины слева':'магазины справа',20)},
+// ферма: кукуруза рядами, амбар, сеновал, сад
+farm(){const P=[floor(110,110,'#6fae55')],bush=[],tree=[],R=rng(913);edge(P,110,'#8a5a3a',3.2);P.push(b(0,0,24,24,.05,'#b98b5a'),b(0,30,6,48,.04,'#b98b5a'),b(30,0,48,6,.04,'#b98b5a'));
+  for(let i=0;i<13;i++)for(let j=0;j<6;j++){const x=-51+i*3,z=-50+j*7.2+(i%2?1.6:0);if(R()<.1)continue;P.push(b(x,z,.9,5.2,2.5,['#d1a92f','#c39a27','#b7b03a'][(i+j)%3]),b(x,z,.35,5.2,.4,'#ffe36b',2.5))}
+  // амбар на два входа, внутри сено
+  room4(P,32,-34,26,22,'#b3261e','ws',4.6,4);P.push(b(32,-34,27,23,.5,'#7a1a16',4.6));for(const[x,z,h]of[[22,-42,3],[25,-42,1.5],[41,-42,3],[41,-39,1.5],[32,-36,1.5],[34.5,-36,3],[36,-27,1.5],[42,-30,3],[24,-28,1.5],[29,-42,1.5]])P.push(b(x,z,2.6,2.6,h,'#e8c14a'));for(const z of[-38,-33])P.push(b(28,z,6,.4,1.9,'#8a5a3a'));
+  // силосы, трактор, загон
+  for(const[x,z]of[[14,-46],[14,-38]])P.push(b(x,z,5,3.6,7,'#c4cede'),b(x,z,3.6,5,7,'#b3bfd0'),b(x,z,4,4,1,'#dc1f57',7));
+  const tr=(x,z,c)=>P.push(b(x,z,2.4,4.6,1.4,c,.5),b(x,z+1,2,2,1.4,'#cfe8ff',1.9),b(x-1.5,z+1.2,.8,2.2,2.2,'#1c1633'),b(x+1.5,z+1.2,.8,2.2,2.2,'#1c1633'),b(x-1.3,z-1.6,.6,1.2,1.2,'#1c1633'),b(x+1.3,z-1.6,.6,1.2,1.2,'#1c1633'));tr(17,16,'#2fa866');tr(-16,20,'#dc1f57');tr(46,12,'#ffd02e');
+  for(const[x,z,w,d]of[[-34,18,28,.4],[-34,44,28,.4],[-48,31,.4,26],[-20,24,.4,12],[-20,41,.4,6]])P.push(b(x,z,w,d,1.5,'#b98b5a'));for(const[x,z]of[[-42,24],[-30,38],[-38,36],[-27,25]])P.push(b(x,z,3.4,2.2,1.9,'#f4f1fa'),b(x,z,3.6,2.4,.3,'#dc1f57',1.9));
+  // сад с яблонями и тыквы
+  for(let i=0;i<5;i++)for(let j=0;j<4;j++){const x=14+i*8,z=24+j*8;if((i+j)%5===4)continue;tree.push([x,z,2.3]);P.push(b(x,z,1.1,1.1,3.2,'#8a5a3a'))}
+  for(let i=0;i<44;i++){const x=f2(12+R()*38),z=f2(20+R()*30);if(fits(P,x,z,1.3,1.3,.7))P.push(b(x,z,1.3,1.3,1,'#ff7a1a'),b(x,z,.3,.3,.3,'#2fa866',1))}
+  for(const[x,z]of[[-8,-22],[8,22],[22,-10],[-24,8]])P.push(b(x,z,.3,.3,2.6,'#8a5a3a'),b(x,z,2.4,.3,.3,'#8a5a3a',1.6),b(x,z,.9,.5,1,'#2f7bff',1),b(x,z,.8,.8,.8,'#e8c14a',2.1));
+  for(const[x,z]of[[10,-18],[-12,14],[18,-18],[-18,-14],[22,10],[-10,30],[12,42]])if(fits(P,x,z,2.6,2,.5))P.push(b(x,z,2.6,2,1.7,'#e8c14a'));
+  for(let i=0;i<60;i++){const x=f2(-52+R()*104),z=f2(-52+R()*104);if(Math.abs(x)<10&&Math.abs(z)<10)continue;if(fits(P,x,z,2.4,2.4,.2))bush.push([x,z,f2(1.3+R()*.5)])}
+  return done(P,bush,tree,110,q=>q[2]<-4&&q[0]<-10?'кукуруза':q[2]<-12&&q[0]>10?'амбар и силосы':q[2]>12&&q[0]<-12?'загон':q[2]>12&&q[0]>10?'сад':'двор',18)},
+// отель: номера по углам, четыре крыла
+hotel(){const P=[floor(104,104,'#e6d3f0')],bush=[],R=rng(31);edge(P,104,'#5b4a8a',5);P.push(b(0,0,102,7,.04,'#dc1f57'),b(0,0,7,102,.05,'#dc1f57'),b(0,0,22,22,.08,'#fff4d6'));let n=0;
+  for(const X of[-45,-31,-17,17,31,45])for(const Z of[-45,-31,-17,17,31,45]){const c=['#b79bff','#7ad7ff','#ffb15c','#8fe0b8'][n%4],az=Math.abs(Z),side=az===31?'ew':(az===17)===(Z>0)?'s':'n';room4(P,X,Z,10,10,c,side,3.4,2.8);const s=n%2?1:-1;
+    P.push(b(X+s*3,Z+(side==='ew'?-2.8:0),2.6,4.4,.9,'#ffffff'),b(X+s*3,Z+(side==='ew'?-4.3:-1.7),2.4,1,1.2,'#7ad7ff'),b(X-s*3.8,Z+3.2,1.6,2.6,2.6,'#8a5a3a'));if(n%3)P.push(b(X-s*3.6,Z-3.1,2,.6,2.5,'#f4f1fa'));else P.push(b(X-s*3.6,Z-3.4,2,2,1,'#c98b4f'));if(R()<.6)P.push(b(X+s*1,Z+(side.includes('s')?-3.4:3.4),2.8,1,2.3,'#5b4a8a'));n++}
+  // прачечная, бассейн, ресторан, склад
+  for(let i=0;i<5;i++)for(const s of[-1,1])P.push(b(-44+i*5.2,s*8.2,2.2,2.2,2,'#f4f1fa'),b(-44+i*5.2,s*8.2-s*1.12,1.2,.1,1.2,'#7ad7ff',.4));
+  P.push(b(34,0,18,7.2,.1,'#35b6ff'));for(let i=0;i<5;i++)for(const s of[-1,1])P.push(b(26+i*4.6,s*8,1.6,3,.8,'#ffd02e'),b(26+i*4.6,s*9,1.6,.6,1.6,'#ff8fb1'));
+  for(let i=0;i<4;i++)for(const s of[-1,1])P.push(b(s*8.4,20+i*7.4,2.4,2.4,1.2,'#c98b4f'),b(s*8.4,23.4+i*7.4,1.2,.8,1.7,'#dc1f57'));
+  for(let i=0;i<6;i++)for(const s of[-1,1])P.push(b(s*8.3,-20-i*5,1.8,2.6,[2.6,1.4,2][i%3],['#a8703f','#c98b4f','#ffb15c'][i%3]));
+  for(const s of[-1,1])P.push(b(s*9.5,9.5,2,2,1.3,'#8c6bff'),b(s*9.5,-9.5,2,2,1.3,'#ffd02e'));
+  for(const[x,z]of[[12,12],[-12,12],[12,-12],[-12,-12],[24,24],[-24,24],[24,-24],[-24,-24],[38,24],[-38,24],[38,-24],[-38,-24],[24,38],[-24,38],[24,-38],[-24,-38]])if(fits(P,x,z,.8,.8,.1))bush.push([x,z,1.2]);
+  return done(P,bush,[],104,q=>Math.abs(q[0])<12&&Math.abs(q[2])<12?'холл':Math.abs(q[2])<12?(q[0]<0?'прачечная':'бассейн'):Math.abs(q[0])<12?(q[2]>0?'ресторан':'склад'):'номера '+(q[2]<0?'сверху ':'снизу ')+(q[0]<0?'слева':'справа'),18)}
+};
+const MAPN={town:['Городок','Дома, контейнеры, лабиринт и стройка',0],mall:['Торговый центр','Магазины, примерочные, фудкорт',0],farm:['Ночная ферма','Кукуруза выше головы и амбар',3],hotel:['Отель','Номера, прачечная и бассейн',2]};
+const MC={},HM=k=>MC[k]=MC[k]||MAPS[k]();
 
 // ── арена перестрелки 80 на 52 ──
 const WAR=(()=>{const P=[floor(80,52,'#e8d3a8')],Y=(x,z,w,d,h,c,y)=>{P.push(b(x,z,w,d,h,c,y));P.push(b(-x,-z,w,d,h,c,y))};
@@ -85,19 +144,19 @@ const tyNext=o=>ITEMS.filter(t=>!o.includes(t.id)).slice(0,2);
 const L={};
 // ── Прятки ──
 L.hide={
-  start(r){const g=r.g;g.n=0;g.of=r.o('n');g.seat=0;g.ord=shuffle(r.players.map(p=>p.uid));this.next(r)},
+  start(r){const g=r.g;g.mp=Object.hasOwn(MAPS,r.map)?r.map:pick(Object.keys(MAPS));r.say('Карта: '+MAPN[g.mp][0]);g.n=0;g.of=r.o('n');g.seat=0;g.ord=shuffle(r.players.map(p=>p.uid));this.next(r)},
   next(r){const g=r.g;if(g.n>=g.of)return this.fin(r);g.n++;const k=r.players.length>=8?2:1;g.ord=g.ord.filter(u=>r.pl(u));g.seek=[];for(let i=0;i<k;i++){const u=g.ord.shift();g.seek.push(u);g.ord.push(u)}g.found=[];g.pos={};g.m={};g.seat++;let i=0;for(const p of r.players){const s=g.seek.includes(p.uid),a=i++/r.players.length*6.283;g.pos[p.uid]=s?[g.seek.indexOf(p.uid)*2,.1,0,0,0]:[f2(Math.cos(a)*6),.1,f2(Math.sin(a)*6),0,0]}g.at=JSON.parse(JSON.stringify(g.pos));
     r.say(`Водит: ${g.seek.map(u=>nick(r,u)).join(' и ')}. Прячьтесь!`);r.stage('hide',r.o('hide')*1000,()=>{r.say('Я иду искать!');r.stage('seek',r.o('seek')*1000,()=>this.res(r));this.loop(r);r.sync()});this.loop(r)},
   hid(r){const g=r.g;return r.players.filter(p=>!g.seek.includes(p.uid)&&!g.found.includes(p.uid))},
   loop(r){r.after(100,()=>{if(!r.g||!['hide','seek'].includes(r.g.stage)||r.phase!=='play')return;this.tick(r);if(r.phase==='play'&&['hide','seek'].includes(r.g.stage))this.loop(r)})},
-  bush(p){return HIDE.bush.some(q=>Math.hypot(q[0]-p[0],q[1]-p[2])<q[2]+.1)},
-  seen(a,c){const d=dist(a,c);return d<2.5||d<55&&los(HIDE.parts,a,c)&&!(d>5&&this.bush(c))},
-  vis(r,v,u){const g=r.g;return g.found.includes(v)||!g.seek.includes(v)||g.seek.includes(u)||this.seen(g.pos[v],g.pos[u])},
+  bush(p,H){return H.bush.some(q=>Math.hypot(q[0]-p[0],q[1]-p[2])<q[2]+.1)},
+  seen(a,c,H){const d=dist(a,c);return d<2.5||d<55&&los(H.parts,a,c)&&!(d>5&&this.bush(c,H))},
+  vis(r,v,u){const g=r.g;return g.found.includes(v)||!g.seek.includes(v)||g.seek.includes(u)||this.seen(g.pos[v],g.pos[u],HM(g.mp))},
   send(r,u){const g=r.g;if(g.found.includes(u))return;for(const p of r.players)if(!p.bot&&p.uid!==u&&this.vis(r,p.uid,u))r.hub.push(p.uid,{ev:'pos',u,p:g.pos[u]})},
-  move(r,u,p){const g=r.g;if(!g.pos[u]||g.found.includes(u)||!['hide','seek'].includes(g.stage)||g.stage==='hide'&&g.seek.includes(u))return;if(Math.abs(p[0])>66||Math.abs(p[2])>66)return;g.pos[u]=p;this.send(r,u)},
-  tick(r){const g=r.g,S=g.stage==='seek',H=this.hid(r);g.k=(g.k||0)+1;
+  move(r,u,p){const g=r.g;if(!g.pos[u]||g.found.includes(u)||!['hide','seek'].includes(g.stage)||g.stage==='hide'&&g.seek.includes(u))return;{const e=HM(g.mp).half;if(Math.abs(p[0])>e||Math.abs(p[2])>e)return}g.pos[u]=p;this.send(r,u)},
+  tick(r){const g=r.g,HIDE=HM(g.mp),S=g.stage==='seek',H=this.hid(r);g.k=(g.k||0)+1;
     for(const p of r.players){if(!p.bot||g.found.includes(p.uid))continue;const q=g.pos[p.uid],m=g.m[p.uid]=g.m[p.uid]||{};
-      if(g.seek.includes(p.uid)){if(!S)continue;if(g.k%3===0||m.prey){const V=H.filter(h=>dist(q,g.pos[h.uid])<26&&this.seen(q,g.pos[h.uid])).sort((a,c)=>dist(q,g.pos[a.uid])-dist(q,g.pos[c.uid]))[0];if(V){m.prey=V.uid;m.lost=0;m.to=null}else if(m.prey&&++m.lost>14)m.prey=null}
+      if(g.seek.includes(p.uid)){if(!S)continue;if(g.k%3===0||m.prey){const V=H.filter(h=>dist(q,g.pos[h.uid])<26&&this.seen(q,g.pos[h.uid],HIDE)).sort((a,c)=>dist(q,g.pos[a.uid])-dist(q,g.pos[c.uid]))[0];if(V){m.prey=V.uid;m.lost=0;m.to=null}else if(m.prey&&++m.lost>14)m.prey=null}
         if(m.prey&&g.pos[m.prey]){const t=HIDE.nav.near(g.pos[m.prey][0],g.pos[m.prey][2]);HIDE.nav.go(q,t[0],t[1],.9)}else{if(m.wait>0)m.wait--;else{if(!m.to)m.to=pick(HIDE.spots);if(HIDE.nav.go(q,m.to[0],m.to[1],.78)){m.to=null;m.wait=4}}}}
       else{const T=g.seek.map(u=>g.pos[u]).sort((a,c)=>dist(q,a)-dist(q,c))[0];if(!m.to)m.to=pick(HIDE.spots);if(S&&m.here&&dist(q,T)<8&&(g.k%4===0)&&los(HIDE.parts,q,T)){m.here=0;m.run=45;let best=m.to,bd=0;for(let i=0;i<12;i++){const s=pick(HIDE.spots),d=Math.hypot(s[0]-T[0],s[1]-T[2])-Math.hypot(s[0]-q[0],s[1]-q[2])*.5;if(d>bd){bd=d;best=s}}m.to=best}if(!m.here){if(m.run>0)m.run--;if(HIDE.nav.go(q,m.to[0],m.to[1],m.run>0?.95:.8))m.here=1}}
       this.send(r,p.uid)}
@@ -106,7 +165,7 @@ L.hide={
   res(r){const g=r.g,H=this.hid(r);for(const h of H)h.score+=100;if(!H.length)for(const s of g.seek){const p=r.pl(s);if(p)p.score+=60}g.left2=H.map(p=>p.uid);r.say(H.length?`Не нашли: ${H.map(p=>p.nick).join(', ')}`:'Нашли всех!',null,'win');r.stage('res',6500,()=>{this.next(r);r.sync()});r.sync()},
   fin(r){r.end()},act(r,p,m){const g=r.g,u=p.uid,now=Date.now();if(m.a!=='whi'||g.stage!=='seek'||!g.seek.includes(u))return;g.wc=g.wc||{};if(now<(g.wc[u]||0))return'Свисток ещё остывает';g.wc[u]=now+20000;r.cast({ev:'fx',k:'whi',u});const L=this.hid(r).filter(h=>dist(g.pos[u],g.pos[h.uid])<38);for(const h of L)r.hub.push(u,{ev:'fx',k:'ping',p:g.pos[h.uid].slice(0,3)});if(!L.length)return'Рядом никто не отозвался'},
   left(r,p){const g=r.g;g.found=g.found.filter(u=>u!==p.uid);if(g.seek.includes(p.uid)){g.seek=g.seek.filter(u=>u!==p.uid);if(!g.seek.length&&g.stage!=='res')this.res(r)}else if(g.stage==='seek'&&!this.hid(r).length)this.res(r)},
-  view(r,id){const g=r.g,s=g.seek.includes(id);return{n:g.n,of:g.of,seek:g.seek,found:g.found,gone:g.found,hid:this.hid(r).length,alive:g.left2&&g.stage==='res'?g.left2:null,at:g.at[id],seat:g.seat,pos:Object.fromEntries(Object.entries(g.pos).filter(([u])=>u===id||this.vis(r,id,u)))}}
+  view(r,id){const g=r.g,s=g.seek.includes(id);return{mp:g.mp,n:g.n,of:g.of,seek:g.seek,found:g.found,gone:g.found,hid:this.hid(r).length,alive:g.left2&&g.stage==='res'?g.left2:null,at:g.at[id],seat:g.seat,pos:Object.fromEntries(Object.entries(g.pos).filter(([u])=>u===id||this.vis(r,id,u)))}}
 };
 // ── Красные против синих ──
 L.war={
@@ -177,5 +236,5 @@ L.tycoon={
       for(const x of r.players){if(x.uid===u||!g.pl[x.uid]||this.safeAt(r,x.uid))continue;const t=g.pos[x.uid],d=dist(o,t);let da=Math.abs(Math.atan2(t[0]-o[0],t[2]-o[2])-a)%(Math.PI*2);if(da>Math.PI)da=Math.PI*2-da;if(!(H.t==='area'?d<7:d<14&&da<.45||d<2.5))continue;if(H.t==='ice'){g.ice[x.uid]=now+2500;r.cast({ev:'fx',k:'ice',u:x.uid,t:2500})}g.hp[x.uid]-=H.t==='ice'?1:1.5;r.cast({ev:'fx',k:'ko',u:x.uid,p:t.slice(0,3),o:g.hp[x.uid]<=0?1:0,fr:[o[0],o[2]]});if(g.hp[x.uid]<=0){const w=Math.round(tyInc(s.own,s.re)*20)+50;s.cash+=w;r.say(`${p.nick} отправил домой: ${x.nick}. +${w} монет`);this.spawn(r,x.uid);r.sync()}}}},
   view(r,id){const g=r.g,q=g.pl[id]||{s:{own:[]}};return{pl:Object.fromEntries(Object.entries(g.pl).map(([u,q])=>[u,{i:q.i,own:q.s.own,hero:q.s.hero,re:q.s.re}])),c:Math.floor(q.s.cash||0),b:Math.floor(q.s.bank||0),i:tyInc(q.s.own,q.s.re||0),cd:Math.max(0,(g.cd[id]||0)-Date.now()),at:g.at[id],seat:g.seq[id],pos:g.pos,cr:g.cr||null}}
 };
-const O={Nav,WN,HIT,HIDE,WAR,TYC,GUN,GEAR,HERO,ITEMS,PLOT,TAKE,DRESS,at,tyNext,tyInc,ray,los,logic:L};if(typeof module!=='undefined')module.exports=O;else root.TD_FIGHT=O;
+const O={Nav,WN,HIT,HM,MAPN,WAR,TYC,GUN,GEAR,HERO,ITEMS,PLOT,TAKE,DRESS,at,tyNext,tyInc,ray,los,logic:L};if(typeof module!=='undefined')module.exports=O;else root.TD_FIGHT=O;
 })(this);

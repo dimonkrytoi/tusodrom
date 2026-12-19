@@ -1,0 +1,44 @@
+// «Водила вслепую»: один за рулём с мешком на голове, остальные видят дорогу и орут. Картинка в blindui.js
+(function(root){
+const node=typeof module!=='undefined',F=node?require('./fight.js'):root.TD_FIGHT,{Nav,ray}=F,rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)],f2=v=>+v.toFixed(2);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const b=(x,z,w,d,h,c,y=0)=>({k:'block',flat:1,p:[x,y+h/2,z],s:[w,h,d],c}),N=72;
+const base=c=>{const P=[{k:'spawn',flat:1,p:[0,-.5,0],s:[N,1,N],c}];for(const[x,z,w,d]of[[0,-35.5,N,1],[0,35.5,N,1],[-35.5,0,1,N],[35.5,0,1,N]])P.push(b(x,z,w,d,1.4,'#dc1f57'));return P};
+const car=(x,z,c,r)=>{const w=r?4.4:2.1,d=r?2.1:4.4;return[b(x,z,w,d,1,c,.15),b(x,z,r?2.3:1.8,r?1.8:2.3,.7,'#cfe8ff',1.15)]};
+// карта: детали, старт [x,z,угол], точки доставки, пешеходы [x1,z1,x2,z2,скорость]
+const MAPS={
+ yard(){const P=base('#7b7392');for(const[x,z,w,d,c]of[[-20,-18,12,10,'#ffb15c'],[2,-20,10,12,'#7ad7ff'],[22,-16,10,14,'#b79bff'],[-22,6,10,12,'#8fe0b8'],[0,4,12,8,'#ff8fb1'],[22,10,10,12,'#ffd02e'],[-12,25,14,8,'#f7ead0'],[12,26,12,7,'#7ad7ff']])P.push(b(x,z,w,d,5,c),b(x,z,w+1,d+1,.5,'#5b4a8a',5));P.push(...car(-9.5,-12,'#dc1f57'),...car(12,-6,'#ffd02e',1),...car(-9,9,'#2fa866'),...car(12,18,'#f4f1fa',1));return{P,st:[-30,-30,0],pt:[[-10,-30],[12,-30],[31,-28],[30,0],[11,12],[-12,-3],[-31,17],[2,17],[30,30],[-29,31],[-1,31]],mv:[[-30,-8,-8,-8,2.4],[8,-2,8,16,2],[16,21,31,21,3]]}},
+ park(){const P=base('#6b6380');for(let j=0;j<4;j++)for(let i=0;i<7;i++){const x=-24+i*8,z=-22+j*14.5;if((i*3+j*5)%7===2)continue;P.push(...car(x,z,['#dc1f57','#2f7bff','#ffd02e','#f4f1fa','#2fa866','#ff7a1a','#8c6bff'][(i+j*2)%7]));P.push(b(x-4,z,.15,5,.04,'#ffffff'))}for(const[x,z]of[[-32,0],[32,-8],[32,20],[-32,24]])P.push(b(x,z,2,2,1.2,'#ff7a1a'));return{P,st:[-31,-31,1.57],pt:[[0,-31],[30,-31],[20,-15],[-20,-15],[-31,-10],[4,-15],[30,0],[-12,0],[14,14],[-28,14],[30,30],[0,29],[-29,31]],mv:[[-28,-15,28,-15,4],[28,0,-28,0,3],[-30,14,30,14,4.5]]}},
+ port(){const P=base('#5d7290'),C=['#dc1f57','#2f7bff','#2fa866','#ff7a1a','#8c6bff','#ffd02e'];[[-24,-20,3,14],[-13,-24,12,3],[-12,-12,3,12],[2,-18,3,16],[14,-26,12,3],[14,-14,10,3],[26,-10,3,14],[-24,4,12,3],[-20,16,3,12],[-6,6,14,3],[-6,20,3,14],[8,12,3,12],[18,6,12,3],[20,20,3,12],[10,28,12,3]].forEach(([x,z,w,d],i)=>{P.push(b(x,z,w,d,3,C[i%6]));if(i%3===0)P.push(b(x,z,w,d,3,C[(i+2)%6],3))});return{P,st:[-31,-31,0],pt:[[-31,-4],[-18,-30],[-6,-28],[-5,-3],[8,-21],[31,-28],[20,0],[31,14],[14,17],[1,20],[-13,13],[-30,24],[-14,30],[30,30]],mv:[[-8,-4,10,-4,3],[-30,10,-26,28,2.5],[26,2,26,28,3]]}}};
+const MAPN={yard:['Двор','Дома и бабка с тележкой'],park:['Парковка','Машины рядами, тележки катаются сами'],port:['Порт','Узко, контейнеры, погрузчики']},MC={},GM=k=>MC[k]=MC[k]||(()=>{const m=MAPS[k]();m.nav=new Nav(m.P.map(q=>q.k==='spawn'||q.s[1]<.3?q:{...q,s:[q.s[0]+1.7,q.s[1],q.s[2]+1.7]}),N,N);m.box=m.P.filter(q=>q.k!=='spawn'&&q.s[1]>.3&&q.p[1]-q.s[1]/2<1);return m})();
+const HT={fwd:'Прямо!',left:'Левее!',right:'Правее!',stop:'СТОЙ!',back:'Назад!'},W=1.15,nrm=a=>{while(a>Math.PI)a-=6.2832;while(a<-Math.PI)a+=6.2832;return a};
+const hitB=(B,x,z,r=W)=>B.find(q=>{const dx=Math.max(Math.abs(x-q.p[0])-q.s[0]/2,0),dz=Math.max(Math.abs(z-q.p[2])-q.s[2]/2,0);return dx*dx+dz*dz<r*r});
+// один шаг машины: руль st, газ th
+const drive=(c,M,dt)=>{const t=c.th,v0=c.v;c.v+=(t>0?7*t:t<0?(c.v>0?13:5)*t:0)*dt;if(!t)c.v*=Math.max(0,1-1.6*dt);c.v=Math.max(-3.6,Math.min(6.4*c.k,c.v));if(Math.abs(c.v)<.05&&!t)c.v=0;c.a=nrm(c.a+c.st*1.9*(c.v/(Math.abs(c.v)+2.2))*dt);const x=c.x+Math.sin(c.a)*c.v*dt,z=c.z+Math.cos(c.a)*c.v*dt;if(hitB(M.box,x,z)){if(!hitB(M.box,x,c.z)&&Math.abs(x-c.x)>Math.abs(z-c.z)*.8){c.x=x;c.v*=.93;return 0}if(!hitB(M.box,c.x,z)&&Math.abs(z-c.z)>Math.abs(x-c.x)*.8){c.z=z;c.v*=.93;return 0}c.v=-c.v*.35;return Math.abs(v0)}c.x=x;c.z=z;return 0};
+const mvAt=(m,t)=>{const l=Math.hypot(m[2]-m[0],m[3]-m[1]),k=(t*m[4]/l)%2,q=k<1?k:2-k;return[f2(m[0]+(m[2]-m[0])*q),f2(m[1]+(m[3]-m[1])*q)]};
+const L={blind:{
+ start(r){const g=r.g;Object.assign(g,{n:0,pos:{},gone:[],out:[],res:[],c:null,tg:[],got:0,hits:0,seat:0});g.mp=Object.hasOwn(MAPS,r.map)?r.map:pick(Object.keys(MAPS));while(r.players.length<2)r.addBot();const H=r.players.filter(p=>!p.bot).map(p=>p.uid);g.ord=shuffle(H);if(H.length<2)g.ord.push(r.bots()[0].uid);g.of=Math.max(2,Math.min(r.o('n')||g.ord.length,12));this.next(r)},
+ next(r){const g=r.g;g.ord=g.ord.filter(u=>r.pl(u));if(g.n>=g.of||!g.ord.length)return r.end();const M=GM(g.mp);g.drv=g.ord[g.n%g.ord.length];g.n++;g.c={x:M.st[0],z:M.st[1],a:M.st[2],v:0,st:0,th:0,k:r.o('speed')/100};g.got=0;g.hits=0;g.ok=null;g.hint=null;g.tot=r.o('tot');
+  // точки подряд, но не вплотную друг к другу
+  g.tg=[];let q=M.st,P=shuffle(M.pt);for(let i=0;i<g.tot;i++){const t=P.find(p=>!g.tg.includes(p)&&Math.hypot(p[0]-q[0],p[1]-q[1])>14)||P.find(p=>!g.tg.includes(p))||P[0];g.tg.push(t);q=t}
+  r.say(`За рулём ${r.pl(g.drv).nick}. Остальные командуют!`);r.stage('show',6500,()=>{g.t0=Date.now();r.stage('run',r.o('sec')*1000,()=>this.fin(r,0));this.loop(r);r.sync()});r.sync()},
+ loop(r){r.after(100,()=>{if(!r.g||r.phase!=='play'||r.g.stage!=='run')return;this.tick(r);if(r.phase==='play'&&r.g&&r.g.stage==='run')this.loop(r)})},
+ // куда сейчас надо: подсказка для бота-штурмана
+ way(g){const M=GM(g.mp),c=g.c,t=g.tg[g.got];if(!t)return'stop';const n=M.nav,q=n.near(t[0],t[1]),f=n.field(q[0],q[1]);let[x,z]=n.near(c.x,c.z);for(let i=0;i<5;i++){let bx=x,bz=z,bv=f[n.i(x,z)];for(const[a,d]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const j=n.i(x+a,z+d);if(j>=0&&f[j]>=0&&f[j]<bv&&n.free(x+a,z)&&n.free(x,z+d)){bv=f[j];bx=x+a;bz=z+d}}x=bx;z=bz}if(Math.hypot(t[0]-c.x,t[1]-c.z)<6){x=t[0];z=t[1]}const d=nrm(Math.atan2(x-c.x,z-c.z)-c.a),fr=this.front(g);if(g.bk>0&&this.front(g)<7){g.bk--;return'back'}g.bk=0;if(fr<1.5&&Math.abs(d)>.3||fr<.5||Math.abs(d)>2&&fr<3){g.bk=2;return'back'}return Math.abs(d)<.22?'fwd':d>0?'left':'right'},
+ front(g){const c=g.c;let m=20;for(const s of[-.9,0,.9])m=Math.min(m,ray(GM(g.mp).box,[c.x+Math.cos(c.a)*s,.6,c.z-Math.sin(c.a)*s],[Math.sin(c.a),0,Math.cos(c.a)],20));return Math.max(0,m-1.8)},
+ say(r,u,v){const g=r.g;g.hint={v,t:Date.now(),u};r.cast({ev:'fx',k:'hint',u,v})},
+ tick(r){const g=r.g,M=GM(g.mp),c=g.c,now=Date.now(),D=r.pl(g.drv),help=r.players.filter(p=>p.uid!==g.drv);g.k=(g.k||0)+1;
+  if(g.k%6===0&&!help.some(p=>!p.bot)&&help.length)this.say(r,help[g.k%help.length].uid,this.way(g));
+  if(D&&D.bot){const h=g.hint,o=h?now-h.t:1e9;c.st=0;c.th=0;if(o<3500){if(h.v==='fwd')c.th=.65;if(h.v==='left'||h.v==='right'){c.th=.45;c.st=o<800?(h.v==='left'?1:-1):0}if(h.v==='back')c.th=-.8;if(h.v==='stop')c.th=c.v>.4?-1:0}}
+  g.mv=M.mv.map(m=>mvAt(m,(now-g.t0)/1000));let bam=0;for(let i=0;i<4;i++)bam=Math.max(bam,drive(c,M,.025));
+  if(bam>2&&now>(g.bt||0)){g.bt=now+600;g.hits++;r.cast({ev:'fx',k:'bam',n:g.hits,v:f2(bam)})}
+  for(let i=0;i<g.mv.length;i++){const q=g.mv[i];if(Math.hypot(q[0]-c.x,q[1]-c.z)<1.9&&now>(g.ot||0)){g.ot=now+2500;g.hits++;c.v*=-.4;r.cast({ev:'fx',k:'oi',i,n:g.hits})}}
+  const t=g.tg[g.got];if(t&&Math.hypot(t[0]-c.x,t[1]-c.z)<3.1){g.got++;r.cast({ev:'fx',k:'got',n:g.got});r.sync();if(g.got>=g.tot)return this.fin(r,1)}
+  const fr=f2(this.front(g));for(const p of r.players)if(!p.bot)r.hub.push(p.uid,{ev:'fx',k:p.uid===g.drv?'me':'car',...(p.uid===g.drv?{v:f2(c.v),f:fr}:{x:f2(c.x),z:f2(c.z),a:f2(c.a),v:f2(c.v),m:g.mv})})},
+ fin(r,ok){const g=r.g;if(g.stage!=='run')return;const left=Math.max(0,Math.round((g.dl-Date.now())/1000)),s=Math.max(0,g.got*25+(ok?50+Math.round(left/2):0)-g.hits*4);g.ok=ok;g.last=s;const D=r.pl(g.drv);if(D)D.score+=s;for(const p of r.players)if(p.uid!==g.drv)p.score+=Math.round(s*.5);g.res.push([D?D.nick:'?',s,g.hits,g.got]);r.say(ok?`Доехали! Ударов: ${g.hits}`:`Время вышло, доставлено ${g.got} из ${g.tot}`,null,ok?'win':undefined);r.stage('res',6000,()=>{this.next(r);if(r.phase==='play')r.sync()});r.sync()},
+ act(r,p,m){const g=r.g,now=Date.now();if(g.stage!=='run')return;if(m.a==='drv'){if(p.uid!==g.drv||!g.c)return;const z=v=>Number.isFinite(+v)?Math.max(-1,Math.min(1,+v)):0;g.c.st=z(m.s);g.c.th=z(m.h);return}if(m.a==='hint'){if(p.uid===g.drv)return'Ты за рулём, слушай других';if(!Object.hasOwn(HT,m.v))return;g.hc=g.hc||{};if(now<(g.hc[p.uid]||0))return;g.hc[p.uid]=now+220;this.say(r,p.uid,m.v)}},
+ left(r,p){const g=r.g;if(p.uid===g.drv&&g.stage!=='end'){r.say('Водила сбежал');this.next(r);if(r.phase==='play')r.sync()}},
+ view(r,id){const g=r.g,d=id===g.drv&&g.stage!=='res',c=g.c;return{mp:g.mp,n:g.n,of:g.of,drv:g.drv,tot:g.tot,got:g.got,hits:g.hits,ok:g.ok,last:g.last,res:g.res,pos:{},gone:[],out:[],tg:d?null:g.tg,c:d||!c?null:[f2(c.x),f2(c.z),f2(c.a)]}}
+}};
+const O={MAPS,MAPN,GM,HT,logic:L,drive};if(node)module.exports=O;else root.TD_BLIND=O;
+})(this);
