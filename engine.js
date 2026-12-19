@@ -1,0 +1,372 @@
+// Мозги «Тусодрома»: аккаунты, друзья, комнаты и правила игр.
+// Один и тот же файл работает и на сервере (Node), и прямо в браузере в режиме «с ботами».
+(function(root){
+const node=typeof module!=='undefined';
+const D=node?require('./data.js'):root.TD_DATA;
+const PT=node?require('./party.js'):root.TD_PARTY;
+const FT=node?require('./fight.js'):root.TD_FIGHT,CL=node?require('./club.js'):root.TD_CLUB;const AD=node?require('./adm.js'):root.TD_ADM;const FN=node?require('./fun.js'):root.TD_FUN,QU=node?require('./quest.js'):root.TD_QUEST,SOLID=g=>g==='tycoon'||g==='island';const HR=node?require('./hero.js'):root.TD_HERO;const SH=node?require('./show.js'):root.TD_SHOW;
+const IT=node?require('./items.js'):root.TD_ITEMS;
+const PH=node?require('./phys.js'):root.TD_PHYS;
+const LV=(node?require('./phys.js'):root.TD_PHYS).LV;
+const WORDS=new Set((node?require('./words.js'):root.TD_WORDS).split(' '));
+const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const uid=(n=10)=>{let s='';while(s.length<n)s+='abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)];return s};
+const str=(v,n)=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g,' ').trim().slice(0,n);
+const num=(v,a,b,d=0)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
+const norm=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
+function same(g,r){g=norm(g);r=norm(r);if(!g)return false;const L=r.length>=10?2:r.length>=4?1:0;if(lev(g,r)<=L)return true;
+  const stop=['человек','смешарик','железный','русалочка','юлий','юрий','кот','волк','осел','том','из'];
+  return r.split(' ').some(w=>w.length>=4&&!stop.includes(w)&&lev(g,w)<=(w.length>=6?1:0))}
+const GAMES={pizza:{name:'Пиццерия',min:1,max:4},night:{name:'Ночь в пиццерии',min:1,max:4},lift:{name:'Лифт',min:1,max:10},school:{name:'Побег из школы',min:1,max:8},island:{name:'Остров',min:1,max:6},zarub:{name:'Заруба героев',min:1,max:10},show1:{name:'Игра на вылет: сезон 1',min:1,max:16},show2:{name:'Игра на вылет: сезон 2',min:1,max:16},whoami:{name:'Кто я?',min:2,max:8},words:{name:'Слово за слово',min:2,max:8},math:{name:'Мозголомка',min:1,max:12},draw:{name:'Мазня',min:2,max:8},bomb:{name:'Горячая бомба',min:2,max:8},lie:{name:'Врунишка',min:2,max:8},four:{name:'Четыре в ряд',min:2,max:2},spy:{name:'Шпион',min:3,max:10},mafia:{name:'Мафия',min:4,max:10},rat:{name:'Крыса на кухне',min:4,max:10},podium:{name:'Подиум',min:2,max:8},hide:{name:'Прятки',min:2,max:12},war:{name:'Бунт: красные против синих',min:2,max:10},tycoon:{name:'Завод героев',min:1,max:6},talk:{name:'Голосовая',min:99,max:8},board:{name:'Общий холст',min:99,max:8},five:{name:'Пять букв',min:1,max:8},obby:{name:'Обби',min:1,max:12}};
+// одиночные игры: сколько очков стоит один тубакс; за день с них не больше SOLO_CAP
+const SOLO={runner:40,stack:2,snake:2,jet:2,m2048:400,mines:60,pairs:60,pyat:60,bricks:60,race:40,tir:8,gems:100,simon:1,pel:60,nails:2,cake:2,floor:4,rain:5},SOLO_CAP=100;
+const TRAIN=['h90','s90','p90','b90'],GAME_PRICE={td:50},TD_WIN=[40,80,150],TD_CAP=400;
+// мат прячем только в открытых комнатах, в приватках свои люди
+const BAD=/^(?:(?:на|по|о|за|вы|при|до|от|а|ни)?ху[йеяёию].*|(?:с|от|на|за|рас|о|вы|под|при|про|ис)?пизд.*|(?:за|вы|у|на|от|по|подъ?|разъ?|съ?|до|об|про|долбо|отъ|объ)?[её]б(?:а|у|л|н|и|ё|е|о).*|бля(?:д.*|т.*|)|сук[аиу]|мудак.*|мудил.*|пид[оа]р.*|пидр.*|fuck.*|bitch.*)$/i;
+const clean=s=>s.replace(/[a-zа-яё]+/gi,w=>BAD.test(w)?w[0]+'*'.repeat(w.length-1):w);
+// Правила голоса по играм: пусто — говорить можно, текст — почему сейчас нельзя
+function voiceRule(r,u){const g=r.g;if(r.phase!=='play'||!g)return'';if(r.game==='mafia'||r.game==='rat')return PT.voice(r,u);
+  if(r.game==='draw'&&g.stage==='draw')return u===g.order[g.i]?'Художник молчит, чтобы не спалить слово':g.ok.includes(u)?'Ты угадал, молчи до конца рисунка':'';
+  if(r.game==='words'&&g.stage==='turn')return u!==g.order[g.turn]?'Говорит только тот, чей ход':'';
+  if(r.game==='math'&&g.stage==='q')return'Пока все считают, тишина';
+  if(r.game==='lie'&&g.stage==='lie')return'Пока все придумывают враньё, тишина';return''}
+// задания дня: каждый день выпадают три из списка
+const QUESTS={games:['Доиграй две мини-игры',2,30],wins:['Победи в мини-игре',1,40],solo:['Сыграй три раза в одиночные',3,25],obby:['Дойди до финиша в обби',1,30],post:['Напиши пост в ленту',1,15]};
+const seed=n=>{let x=(n*2654435761)>>>0;return()=>(x=(x*1664525+1013904223)>>>0)/4294967296};
+const pickN=(L,n,r)=>{L=L.slice();const o=[];while(o.length<n&&L.length)o.push(L.splice(Math.floor(r()*L.length),1)[0]);return o};
+const todayQ=()=>pickN(Object.keys(QUESTS),3,seed(dayNo()+7));
+// скидка дня: три вещи минус 30%
+const sale=()=>pickN(Object.values(IT.ALL).filter(x=>x.c>=60).map(x=>x.id),3,seed(dayNo()+99));
+// геймпассы: [название, что даёт, цена]
+const PASS={x2:['Двойные тубаксы','Все награды за игры умножаются на два. Навсегда.',2500],vip:['VIP','Золотой ник и корона рядом с ним везде: в комнатах, чате и ленте.',1500],sale:['Своя скидка','Минус 20% на любую вещь в магазине. Складывается со скидкой дня.',2000],day2:['Двойной подарок','Подарок за ежедневный вход в два раза больше.',900],pet:['Питомец','Мелкий кубокот бегает рядом с тобой во всех 3D-играх. Его видят все.',1200],front:['Ведущий','Ты главный в «Игре на вылет»: сам выбираешь испытания, крутишь Пельменя, объявляешь в рупор и милуешь вылетевших.',5000],guard:['Охранник','Форма охраны в «Игре на вылет»: ходишь по арене и хватаешь игроков.',1000],trail:['Радужный след','За тобой тянется радуга, когда бежишь. Её тоже видят все.',800],...AD.GP};
+const price=(x,u)=>Math.round(x.c*(sale().includes(x.id)?.7:1)*(u&&u.gp.includes('sale')?.8:1));
+const pay=(u,n)=>{n*=u.gp.includes('x2')?2:1;u.coins+=n;return n};
+// «Пять букв»: 2 — буква на месте, 1 — есть в слове, 0 — нет
+function marks(g,w){const m=[0,0,0,0,0],left=[...w];[...g].forEach((c,i)=>{if(c===w[i]){m[i]=2;left[i]=null}});[...g].forEach((c,i)=>{if(!m[i]){const j=left.indexOf(c);if(j>=0){m[i]=1;left[j]=null}}});return m}
+// «Глаз админа»: всё загаданное в комнате и слова, которые вводят игроки. Уходит только хозяину
+const eye=r=>{const g=r.g,L=[];if(!g||r.phase!=='play')return L;const N=u=>(r.pl(u)||{nick:'вышел'}).nick,add=(k,v)=>{if(v!=null&&v!=='')L.push([k,String(v)])},R=k=>(PT.ROLES[k]||{n:k}).n;
+  if(r.game==='five'){add('Загадано',g.w);for(const p of r.players)if((g.t[p.uid]||[]).length)add(p.nick+' пробовал',g.t[p.uid].join(', '))}
+  if(r.game==='draw'){add('Загадано',g.word);if(g.stage==='pick')add(N(g.order[g.i])+' выбирает из',(g.opts||[]).join(', '))}
+  if(r.game==='whoami')for(const p of r.players)add(p.nick,g.role[p.uid]);
+  if(r.game==='words'){const l=LOGIC.words.letter(g.word);add('Можно сказать',D.COMMON.filter(w=>w[0]===l&&!g.used.includes(w)).slice(0,4).join(', '));add('Уже сказали',g.used.slice(-10).join(', '))}
+  if(r.game==='math')add('Ответ',g.v);
+  if(r.game==='lie'){add('Правда',g.a);for(const p of r.players)add(p.nick+' соврал',g.lie[p.uid])}
+  if(r.game==='spy'){add('Место',g.loc[0]);add(g.spies.length>1?'Шпионы':'Шпион',g.spies.map(N).join(', '));if(g.dbl)add('Двойной агент',N(g.dbl))}
+  if(r.game==='mafia')for(const p of r.players)add(p.nick,R(g.role[p.uid])+(g.dead.includes(p.uid)?', выбыл':g.stage==='night'&&g.act&&g.act[p.uid]?', выбрал: '+N(g.act[p.uid]):''));
+  if(r.game==='hide'){const z=p=>{const q=g.pos[p.uid];return Math.abs(q[0])<11&&Math.abs(q[2])<11?'площадь':q[2]<0?(q[0]<0?'дома':'контейнеры'):(q[0]<0?'лабиринт':'парк и стройка')};for(const p of r.players)if(!g.seek.includes(p.uid)&&!g.found.includes(p.uid)&&g.pos[p.uid])add(p.nick,z(p))}
+  if(r.game==='rat')add(g.rats.length>1?'Крысы':'Крыса',g.rats.map(N).join(', '));
+  return L};
+const five=v=>{const w=norm(v).replace(/ /g,'');return w.length!==5?['Нужно слово из пяти букв']:!WORDS.has(w)?['Такого слова нет в словаре']:[null,w]};
+const dayWord=()=>D.FIVE[Math.floor(seed(dayNo()*31+5)()*D.FIVE.length)];
+const PIC=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+const KINDS=['flood','coin','ice','fast','belt','tp','btn','door','lad','blink','saw','ghost','block','lava','check','finish','spawn','move','jump','fade','spin'];
+// Тубаксы: подарки за вход по дням подряд, ник хозяина и его стартовая куча
+const DAILY=[25,40,60,80,100,150,300],OWNER='A_TRAIN',RICH=1000000,dayNo=()=>Math.floor((Date.now()+216e5)/864e5);
+// похожие русские и латинские буквы считаются одинаковыми, чтобы ник нельзя было подделать
+const key=n=>[...norm(n)].map(c=>{const i='авекмнорстух0'.indexOf(c);return i<0?c:'abekmhopctyxo'[i]}).join('').replace(/ /g,'');
+function cleanParts(ps){if(!Array.isArray(ps))return null;const o=[];for(const p of ps.slice(0,400)){if(!p||!KINDS.includes(p.k)||!Array.isArray(p.p)||!Array.isArray(p.s))return null;
+  const q={k:p.k,p:[0,1,2].map(i=>num(p.p[i],-300,300)),s:[0,1,2].map(i=>num(p.s[i],.5,40,1)),c:/^#[0-9a-f]{6}$/i.test(p.c)?p.c:'#ffd02e'};
+  if(p.k==='move'||p.k==='saw')q.m={a:num(p.m&&p.m.a,0,2)|0,d:num(p.m&&p.m.d,1,20,4),v:num(p.m&&p.m.v,.5,10,3)};if(p.k==='spin')q.m={v:num(p.m&&p.m.v,-6,6,1.5)};if(p.k==='belt')q.m={a:p.m&&p.m.a===0?0:2,v:num(p.m&&p.m.v,-8,8,-3)};if(p.k==='flood')q.m={v:num(p.m&&p.m.v,.3,6,1)};if(p.k==='blink')q.m={v:num(p.m&&p.m.v,.5,10,2)};if(['tp','btn','door'].includes(p.k))q.m={n:num(p.m&&p.m.n,1,9,1)|0};o.push(q)}
+  return o.filter(p=>p.k==='spawn').length===1&&o.filter(p=>p.k==='flood').length<2&&(o.some(p=>p.k==='finish')||o.filter(p=>p.k==='coin').length>=3)?o:null}
+
+class Hub{
+  // opt: save(db) — сохранить; hash/verify — пароли; local — режим без сервера
+  constructor(db,opt={}){this.db=Object.assign({users:{},obbies:{},sessions:{},solo:{},dms:{},clans:{},posts:null,cfg:{}},db);this.opt=opt;for(const l of LV)this.db.obbies[l.id]=Object.assign({plays:0,likes:[],rec:[],upd:0},this.db.obbies[l.id],l,{by:'sys',pub:true});for(const u of Object.values(this.db.users))this.fix(u);if(!this.db.posts){const now=Date.now();this.db.posts=[['В ленту можно писать что угодно: хвастайся рекордом, зови играть, показывай свою карту.',0],['Каждый день в магазине три вещи со скидкой 30%. Завтра будут другие.',1],['Ник занят, а друг играет? Заходи к нему прямо из вкладки «Друзья».',2]].map(([t,i])=>({id:uid(8),u:'sys',t,at:now-i*6e4,like:[],com:[],rep:[]}))}this.conns=new Map();this.rooms=new Map()}
+  pay(u,n){return pay(u,n)}
+  clean(s){return clean(s)}
+  uid(n){return uid(n)}
+  quest(id,k){const u=this.db.users[id];if(!u)return;const d=dayNo();if(!u.q||u.q.d!==d)u.q={d,c:{},got:[]};if(k)u.q.c[k]=(u.q.c[k]||0)+1;return u.q}
+  pv(p,me){const a=p.u==='sys'?{id:'sys',nick:'Тусодром',sys:1}:this.pub(p.u);if(!a)return null;const o=p.ob&&this.db.obbies[p.ob];return{pic:!!p.pic,id:p.id,by:a,t:p.t,at:p.at,n:p.like.length,my:p.like.includes(me),own:p.u===me,look:p.av||null,ob:o&&o.pub?{id:o.id,name:o.name,theme:o.theme,parts:o.parts.slice(0,60)}:null,com:p.com.map(c=>{const u=this.db.users[c.u];return u&&{id:c.id,u:c.u,nick:u.nick,av:u.av,vip:u.gp.includes('vip'),t:c.t,at:c.at}}).filter(Boolean)}}
+  dirty(){if(this.st)return;this.st=setTimeout(()=>{this.st=0;this.opt.save&&this.opt.save(this.db)},400)}
+  connect(send){return{send,uid:null}}
+  byNick(n){n=key(n);return n?Object.values(this.db.users).find(u=>key(u.nick)===n):null}
+  // возвращает текст ошибки или ничего
+  badNick(nick,m,c,self){if(!/^[\wа-яё -]{3,16}$/i.test(nick)||key(nick).length<3)return'Ник: 3–16 символов, буквы, цифры, пробел, _ или -';const o=this.byNick(nick);if(o&&o.id!==self||D.BOTS.some(b=>key(b)===key(nick))||key(nick)===key('Тусодром'))return'Этот ник уже занят, придумай другой';
+    if(key(nick)===key(OWNER)&&!(o&&o.id===self)&&!this.opt.local&&!(this.opt.owner&&this.opt.owner(c,m)))return'Это ник хозяина. Зарегистрируй его с компьютера, где запущен сервер, или введи код из окна сервера'}
+  fix(u){if(u.coins==null){u.coins=100;u.inv=[];u.day=0;u.streak=0;u.fin=[]}if(key(u.nick)===key(OWNER)&&!u.rich){u.rich=true;u.coins+=RICH}
+    // личный скин хозяина: в магазине его нет
+    if(u.rich&&!u.inv.includes('s90')){u.inv.push(...TRAIN);u.av={...u.av,c:'c0',h:'h90',s:'s90',p:'p90',b:'b90'}}u.games=u.games||[];u.gp=u.gp||(Array.isArray(u.pass)?u.pass:[]);u.av=this.dress(u,u.av);return u}
+  dress(u,a){a=IT.clean(a,u.inv);if(u.gp.includes('pet'))a.pt=1;if(u.gp.includes('trail'))a.tr=1;return a}
+  online(id){return this.conns.has(id)}
+  push(id,m){const s=this.conns.get(id);if(s)for(const c of s)c.send(m)}
+  roomOf(id){for(const r of this.rooms.values())if(r.players.some(p=>p.uid===id))return r}
+  pub(id){const u=this.db.users[id];if(!u)return null;const r=this.roomOf(id);return{id,nick:u.nick,av:u.av,clan:CL.tag(this.db,u),vip:u.gp.includes('vip'),on:this.online(id),in:this.online(id)&&r?{game:r.game,code:r.priv?null:r.code}:null}}
+  me(id){const u=this.db.users[id];return{id,nick:u.nick,av:u.av,bio:u.bio,xp:u.xp,stats:u.stats,made:u.made,coins:u.coins,inv:u.inv,games:u.games,pass:u.gp,passes:PASS,bp:CL.view(u),clan:CL.tag(this.db,u),cid:u.clan||null,vip:u.gp.includes('vip'),sale:sale(),quests:(()=>{const q=this.quest(id);return todayQ().map(k=>({k,t:QUESTS[k][0],n:QUESTS[k][1],r:QUESTS[k][2],c:Math.min(QUESTS[k][1],k==='games'?(q.c.games||0)+(q.c.wins||0):q.c[k]||0),got:q.got.includes(k)}))})(),owner:!!u.rich,daily:{can:u.day!==dayNo(),n:u.day===dayNo()?(u.streak-1)%7:u.day===dayNo()-1?u.streak%7:0,r:DAILY},friends:u.friends.map(f=>{const p=this.pub(f);return p&&{...p,un:(u.un||{})[f]||0}}).filter(Boolean),reqs:u.reqs.map(f=>this.pub(f)).filter(Boolean)}}
+  touch(id){if(this.db.users[id])this.push(id,{ev:'me',me:this.me(id)})}
+  near(id){const u=this.db.users[id];if(u)u.friends.forEach(f=>this.touch(f))}
+  attach(c,id){c.uid=id;if(!this.conns.has(id))this.conns.set(id,new Set());this.conns.get(id).add(c);this.near(id);const r=this.roomOf(id);if(r){r.pl(id).on=true;clearTimeout(r.pl(id).gone);r.sync()}return{me:this.me(id),room:r?r.view(id):null}}
+  close(c){const id=c.uid;if(!id)return;c.uid=null;const s=this.conns.get(id);if(s){s.delete(c);if(!s.size){this.conns.delete(id);const r=this.roomOf(id);if(r){const p=r.pl(id);p.on=false;delete r.voice[id];p.gone=setTimeout(()=>r.leave(id),30000);r.sync()}this.near(id)}}}
+  xp(id,n,k,mul=1){const u=this.db.users[id];if(!u)return;u.xp+=n;CL.points(this,u,n);if(k)u.stats[k]=(u.stats[k]||0)+1;if(k==='wins'||k==='games')pay(u,Math.round((k==='wins'?15:5)*mul));if(k)this.quest(id,k);this.dirty();this.touch(id)}
+  card(o,me){const u=this.db.users[o.by];return{id:o.id,name:o.name,desc:o.desc,theme:o.theme,gen:o.parts.some(p=>p.k==='flood')?'flood':o.parts.some(p=>p.k==='finish')?'obby':'coins',by:u?u.nick:'Тусодром',byId:o.by,plays:o.plays,likes:o.likes.length,liked:o.likes.includes(me),pub:o.pub,n:o.parts.length,best:o.rec[0]?o.rec[0].ms:null,parts:o.parts.slice(0,60)}}
+  async handle(c,m){
+    const reply=(x)=>{if(m.id)c.send({re:m.id,...x})};
+    try{const r=await this.run(c,m);reply({ok:1,d:r})}catch(e){if(e.user)reply({err:e.user});else{reply({err:'Что-то сломалось, попробуй ещё раз'});(this.opt.log||console.error)(e)}}
+  }
+  async run(c,m){
+    const fail=s=>{throw{user:s}};const db=this.db;
+    if(m.t==='register'){
+      const nick=str(m.nick,16).replace(/\s+/g,' ');const bad=this.badNick(nick,m,c);if(bad)fail(bad);
+      let pass=null;if(!this.opt.local){if(String(m.pass||'').length<6)fail('Пароль: минимум 6 символов');pass=await this.opt.hash(String(m.pass).slice(0,200));if(this.byNick(nick))fail('Этот ник уже заняли')}
+      const id=uid();db.users[id]=this.fix({id,nick,pass,av:m.av,bio:'',xp:0,stats:{},friends:[],reqs:[],made:Date.now()});return this.session(c,id)}
+    if(m.t==='accounts')return this.opt.local?Object.values(db.users).map(u=>({nick:u.nick,av:u.av,coins:u.coins,ban:!!u.ban})):[];
+    if(m.t==='login'){const u=this.byNick(str(m.nick,16));if(this.opt.local){if(!u)fail('Такого аккаунта тут нет')}else if(!u||!await this.opt.verify(String(m.pass||'').slice(0,200),u.pass))fail('Ник или пароль не подходят');if(u.ban)fail('Аккаунт забанен'+(u.ban===1?'':': '+u.ban));return this.session(c,u.id)}
+    if(m.t==='resume'){const k=this.opt.token?this.opt.token(String(m.token)):String(m.token);const id=Object.hasOwn(db.sessions,k)&&db.sessions[k];if(!id||!db.users[id]||db.users[id].ban)fail('Войди заново');return this.attach(c,id)}
+    const id=c.uid,u=db.users[id];if(!u)fail('Сначала войди');
+    const other=()=>{const x=m.uid&&Object.hasOwn(db.users,m.uid)?db.users[m.uid]:null;if(!x)fail('Такого игрока нет');return x};
+    const obby=()=>{const o=Object.hasOwn(db.obbies,m.oid)?db.obbies[m.oid]:null;if(!o||(!o.pub&&o.by!==id))fail('Игра не найдена');return o};
+    const room=()=>this.roomOf(id)||fail('Ты не в комнате');
+    switch(m.t){
+      case'logout':{const k=this.opt.token?this.opt.token(String(m.token)):String(m.token);if(db.sessions[k]===id)delete db.sessions[k];const r=this.roomOf(id);if(r)r.leave(id);this.close(c);this.dirty();return}
+      case'home':return{solo:Object.fromEntries(Object.keys(SOLO).map(k=>{const t=db.solo[k]||[],i=t.findIndex(x=>x.u===id);return[k,i<0?null:{s:t[i].s,place:i+1}]})),obbies:Object.values(db.obbies).filter(o=>o.pub).sort((a,b)=>b.plays+b.likes.length*3-a.plays-a.likes.length*3).slice(0,60).map(o=>this.card(o,id)),mine:Object.values(db.obbies).filter(o=>o.by===id).sort((a,b)=>b.upd-a.upd).map(o=>this.card(o,id)),
+        open:[...this.rooms.values()].filter(r=>!r.priv&&r.players.length<r.max&&(r.phase==='lobby'||r.game==='obby'||SOLID(r.game))).slice(0,20).map(r=>({code:r.code,game:r.game,oid:r.oid,n:r.players.length,max:r.max,title:r.title}))};
+      case'profile.set':if(m.av)u.av=this.dress(u,m.av);if(m.bio!=null)u.bio=str(m.bio,120);{const r=this.roomOf(id);if(r){r.pl(id).av=u.av;r.sync()}}this.dirty();this.near(id);this.touch(id);return;
+      case'nick.set':{const nick=str(m.nick,16).replace(/\s+/g,' ');if(nick===u.nick)fail('Это и так твой ник');const bad=this.badNick(nick,m,c,id);if(bad)fail(bad);if(this.roomOf(id))fail('Сначала выйди из комнаты');u.nick=nick;this.fix(u);for(const o of Object.values(db.obbies))for(const r of o.rec)if(r.u===id)r.nick=nick;this.dirty();this.near(id);this.touch(id);return'Теперь ты '+nick}
+      case'buy':{const x=Object.hasOwn(IT.ALL,m.item)?IT.ALL[m.item]:null;if(!x||x.c<0)fail('Нет такой вещи');if(!x.c||u.inv.includes(x.id))fail('Это уже твоё');const pr=price(x,u);if(u.coins<pr)fail(`Не хватает ${pr-u.coins} тубаксов`);u.coins-=pr;u.inv.push(x.id);u.av={...u.av,[x.k]:x.id};this.dirty();this.near(id);this.touch(id);return}
+      case'game.buy':{if(!Object.hasOwn(GAME_PRICE,m.g))fail('Нет такой игры');if(u.games.includes(m.g))return;const p=GAME_PRICE[m.g];if(u.coins<p)fail(`Не хватает ${p-u.coins} тубаксов`);u.coins-=p;u.games.push(m.g);this.dirty();this.touch(id);return}
+      case'td.start':if(!u.games.includes('td'))fail('Сначала купи игру');c.td={m:num(m.map,0,2)|0,t:Date.now()};return;
+      case'td.done':{const s=c.td;if(!s)fail('Бой не засчитан');c.td=null;const el=(Date.now()-s.t)/1000,w=Math.min(15,num(m.wave,0,15)|0,Math.floor(el/5)),win=!!m.win&&w===15&&el>100;const d=dayNo();if(!u.tdd||u.tdd.d!==d)u.tdd={d,n:0};let got=Math.max(0,Math.min(win?TD_WIN[s.m]:Math.floor(w/2),TD_CAP-u.tdd.n));u.tdd.n+=got;got=pay(u,got);this.xp(id,w*2+(win?30:0),win?'td':null);return{got,win,cap:u.tdd.n>=TD_CAP}}
+      case'admin':{if(!u.rich)fail('Только для админа');const x=m.uid?other():null,o=m.oid&&Object.hasOwn(db.obbies,m.oid)?db.obbies[m.oid]:null;
+        switch(m.a){
+          case'info':{const q=key(str(m.q,16)),A=Object.values(db.users);return{gs:db.cfg.gs||{},reps:(db.reps||[]).filter(x=>db.users[x.u]).slice(0,40).map(x=>({...x,nick:db.users[x.u].nick,from:(db.users[x.by]||{}).nick||'?'})),ov:!!db.cfg.ov,posts:db.posts.filter(p=>p.rep.length).map(p=>({id:p.id,nick:(db.users[p.u]||{}).nick||'?',t:p.t,n:p.rep.length})),n:A.length,on:this.conns.size,rooms:[...this.rooms.values()].map(r=>({code:r.code,title:r.title,n:r.players.length,priv:r.priv,eye:eye(r)})),day:dayWord(),users:A.filter(x=>!q||key(x.nick).includes(q)).sort((a,b)=>this.online(b.id)-this.online(a.id)||b.made-a.made).slice(0,50).map(x=>({id:x.id,nick:x.nick,av:x.av,coins:x.coins,xp:x.xp,on:this.online(x.id),ban:x.ban||0,adm:!!x.rich})),obbies:Object.values(db.obbies).filter(o=>o.pub&&o.by!=='sys').sort((a,b)=>b.upd-a.upd).slice(0,50).map(o=>({id:o.id,name:o.name,by:(db.users[o.by]||{}).nick||'?',plays:o.plays}))}}
+          case'coins':{if(!x)fail('Кому?');const n=Math.trunc(num(m.n,-1e9,1e9));if(!n)fail('Впиши сколько');x.coins=Math.max(0,Math.min(1e12,x.coins+n));this.dirty();this.touch(x.id);if(x.id!==id)this.push(x.id,{ev:'toast',t:n>0?`Админ подарил тебе ${n} тубаксов`:`Админ забрал ${-n} тубаксов`});return'Готово, на счету '+x.coins}
+          case'ban':if(!x||x.rich)fail('Админа забанить нельзя');x.ban=str(m.v,80)||1;for(const k in db.sessions)if(db.sessions[k]===x.id)delete db.sessions[k];this.out(x.id);this.push(x.id,{ev:'banned',t:x.ban===1?'':x.ban});for(const c of[...(this.conns.get(x.id)||[])])this.close(c);this.dirty();return x.nick+' забанен';
+          case'unban':if(!x)fail('Кого?');delete x.ban;this.dirty();return x.nick+' разбанен';
+          case'pass':{if(!x||x.rich)fail('Этому аккаунту нельзя');if(this.opt.local)fail('В превью паролей нет');const p=this.opt.newToken().slice(0,10);x.pass=await this.opt.hash(p);for(const k in db.sessions)if(db.sessions[k]===x.id)delete db.sessions[k];this.dirty();return p}
+          case'rep':db.reps=(db.reps||[]).filter(x=>x.id!==m.v);this.dirty();return'Закрыто';
+          case'eye':{u.eyeOff=!u.eyeOff;this.dirty();const r=this.roomOf(id);if(r)r.sync();return u.eyeOff?'Глаз закрыт':'Глаз открыт'}
+          case'hide':if(!o||o.by==='sys')fail('Игра не найдена');o.pub=false;this.dirty();return'Снята с главной, у автора осталась в черновиках';
+          case'ov':db.cfg.ov=!db.cfg.ov;if(!db.cfg.ov)for(const r of this.rooms.values())if(!r.priv)r.voice={};this.dirty();for(const r of this.rooms.values())r.sync();return db.cfg.ov?'Голос в открытых комнатах включён':'Голос в открытых комнатах выключен';
+          case'keep':{const p=db.posts.find(p=>p.id===m.v);if(p)p.rep=[];this.dirty();return'Пост оставлен'}
+          case'gs':{const t=AD.set(db,String(m.g),m.v);if(t[0]==='!')fail(t.slice(1));this.dirty();return t}
+          case'recs':{if(!Object.hasOwn(SOLO,m.g))fail('Нет такой игры');db.solo[m.g]=[];this.dirty();return'Таблица рекордов чистая'}
+          case'say':{const t=str(m.v,140);if(!t)fail('Напиши что-нибудь');for(const k of this.conns.keys())this.push(k,{ev:'say',t});return'Отправил всем, кто в сети'}
+          case'close':{const r=this.rooms.get(str(m.v,8));if(!r)fail('Комнаты уже нет');for(const p of r.players.filter(p=>!p.bot)){this.push(p.uid,{ev:'kicked'});r.leave(p.uid)}return'Комната закрыта'}
+        }fail('Не понял команду')}
+      case'feed':{const me=id;return{posts:db.posts.filter(p=>!m.fr||p.u===id||u.friends.includes(p.u)).slice(0,50).map(p=>this.pv(p,me)).filter(Boolean),top:Object.values(db.users).filter(x=>!x.ban).sort((a,b)=>b.xp-a.xp).slice(0,10).map(x=>({id:x.id,nick:x.nick,av:x.av,xp:x.xp}))}}
+      case'post.new':{const t=clean(str(m.text,300));if(t.length<2&&!m.pic)fail('Напиши хоть что-нибудь');const now=Date.now();if(now-(u.lp||0)<15000)fail('Не части: один пост раз в 15 секунд');u.lp=now;const p={id:uid(8),u:id,t,at:now,like:[],com:[],rep:[]};if(m.oid){const o=obby();if(!o.pub)fail('Сначала выпусти карту');p.ob=o.id}if(m.look)p.av={...u.av};if(m.pic){if(typeof m.pic!=='string'||m.pic.length>61000||!PIC.test(m.pic))fail('Рисунок не влез, попробуй попроще');p.pic=m.pic;let n=0;for(const q of db.posts)if(q.pic&&++n>=(this.opt.local?15:80))delete q.pic}db.posts.unshift(p);if(db.posts.length>300)db.posts.length=300;this.quest(id,'post');this.dirty();this.touch(id);for(const k of this.conns.keys())if(k!==id)this.push(k,{ev:'feed'});return}
+      case'post.like':case'post.com':case'post.del':case'post.rep':{const p=db.posts.find(p=>p.id===m.id2);if(!p)fail('Поста уже нет');
+        if(m.t==='post.like'){const i=p.like.indexOf(id);if(i<0){p.like.push(id);if(p.u!==id)this.push(p.u,{ev:'toast',t:u.nick+' лайкнул твой пост'})}else p.like.splice(i,1)}
+        if(m.t==='post.com'){const t=clean(str(m.text,160));if(!t)fail('Пусто');const now=Date.now();if(now-(c.lc||0)<1500)fail('Полегче со спамом');c.lc=now;p.com.push({id:uid(6),u:id,t,at:now});if(p.com.length>50)p.com.shift();if(p.u!==id)this.push(p.u,{ev:'toast',t:`${u.nick} ответил на твой пост: ${t.slice(0,60)}`})}
+        if(m.t==='post.del'){if(m.cid){const q=p.com.find(q=>q.id===m.cid);if(!q)return;if(q.u!==id&&p.u!==id&&!u.rich)fail('Это не твой комментарий');p.com=p.com.filter(x=>x!==q)}else{if(p.u!==id&&!u.rich)fail('Это не твой пост');db.posts=db.posts.filter(x=>x!==p)}}
+        if(m.t==='post.rep'){if(p.u==='sys'||p.u===id)return;if(!p.rep.includes(id))p.rep.push(id);this.dirty();return'Жалоба ушла админу'}
+        this.dirty();return}
+      case'post.pic':{const p=db.posts.find(p=>p.id===m.id2);return p&&p.pic||null}
+      case'five.get':case'five.try':{const d=dayNo();if(!u.f5||u.f5.d!==d)u.f5={d,g:[],end:0};if(!u.ff5||m.fresh&&u.ff5.end)u.ff5={w:pick(D.FIVE),g:[],end:0};const s=m.day?u.f5:u.ff5,w=m.day?dayWord():s.w;let got=0;
+        if(m.t==='five.try'){if(s.end)fail('Это слово уже сыграно');const[e,g]=five(m.v);if(e)fail(e);if(s.g.includes(g))fail('Это слово ты уже пробовал');s.g.push(g);if(g===w||s.g.length>=6){s.end=g===w?1:2;if(s.end===1){if(m.day)got=70-10*s.g.length;else{if(u.sd!==d){u.sd=d;u.sc=0}got=Math.max(0,Math.min(8,SOLO_CAP-u.sc));u.sc+=got}got=pay(u,got)}this.xp(id,5+got,'solo')}this.dirty()}
+        return{g:s.g.map(x=>({w:x,m:marks(x,w)})),end:s.end,w:s.end?w:null,got,...(u.rich&&!u.eyeOff?{eye:[['Загадано',w]]}:{})}}
+      case'bd':{const r=room();if(r.game!=='board')return;r.board=r.board||[];
+        if(m.a==='op'){const o=m.op;if(!o||!['l','n','r','o','f'].includes(o.k)||!/^#[0-9a-f]{6}$/i.test(o.c)||!Array.isArray(o.p)||o.p.length<2||o.p.length>240||o.p.length%2)return;if(r.board.length>=6000)fail('Холст забит, пусть хозяин его очистит');const q={k:o.k,c:o.c,w:num(o.w,1,60,5),s:str(o.s,16),u:id,p:o.p.map(v=>Math.round(num(v,-100,900)))};r.board.push(q);r.cast({ev:'bd',a:'op',op:q},id)}
+        if(m.a==='undo'){const s=str(m.s,16);r.board=r.board.filter(o=>!(o.u===id&&o.s===s));r.cast({ev:'bd',a:'undo',u:id,s},id)}
+        if(m.a==='undo'){while(g.strokes.length&&!g.strokes.pop().f);r.cast({ev:'redraw',s:g.strokes});return}if(m.a==='clear'){if(r.host!==id)fail('Очищает хозяин комнаты');r.board=[];r.cast({ev:'bd',a:'clear'});r.say(u.nick+' очистил холст');r.sync()}return}
+      case'quest.get':{const k=String(m.k);if(!todayQ().includes(k))fail('Сегодня такого задания нет');const q=this.quest(id),Q=QUESTS[k],n=k==='games'?(q.c.games||0)+(q.c.wins||0):q.c[k]||0;if(q.got.includes(k))fail('Уже забрал');if(n<Q[1])fail('Сначала сделай задание');q.got.push(k);u.coins+=Q[2];this.dirty();this.touch(id);return Q[2]}
+      case'daily':{const d=dayNo();if(u.day===d)fail('Сегодня уже забрал, приходи завтра');u.streak=u.day===d-1?u.streak+1:1;u.day=d;const n=DAILY[(u.streak-1)%7]*(u.gp.includes('day2')?2:1);u.coins+=n;this.dirty();this.touch(id);return n}
+      case'profile.get':{const x=other();return{...this.pub(x.id),bio:x.bio,xp:x.xp,stats:x.stats,made:x.made,friend:u.friends.includes(x.id),obbies:Object.values(db.obbies).filter(o=>o.pub&&o.by===x.id).map(o=>this.card(o,id))}}
+      case'friend.add':{const x=m.uid?other():this.byNick(str(m.nick,16));if(!x)fail('Нет игрока с таким ником');if(x.id===id)fail('Дружить с собой мило, но нет');if(u.friends.includes(x.id))fail('Вы уже друзья');
+        if(u.reqs.includes(x.id))return this.befriend(u,x);if(x.reqs.includes(id))fail('Заявка уже отправлена');if(x.reqs.length>=100)fail('У игрока слишком много заявок');x.reqs.push(id);this.dirty();this.touch(x.id);return'Заявка улетела'}
+      case'friend.ok':{const x=other();if(!u.reqs.includes(x.id))fail('Заявки уже нет');return this.befriend(u,x)}
+      case'friend.no':u.reqs=u.reqs.filter(f=>f!==m.uid);this.dirty();this.touch(id);return;
+      case'friend.del':{const x=other();u.friends=u.friends.filter(f=>f!==x.id);x.friends=x.friends.filter(f=>f!==id);this.dirty();this.touch(id);this.touch(x.id);return}
+      case'obby.save':{const parts=cleanParts(m.parts);if(!parts)fail('Нужны один старт и финиш. Или хотя бы три монеты вместо финиша');const name=str(m.name,32);if(name.length<2)fail('Назови игру');
+        let o=m.oid?obby():null;if(o&&o.by!==id)fail('Это чужая игра');if(!o){if(Object.values(db.obbies).filter(x=>x.by===id).length>=30)fail('Лимит: 30 игр');o={id:uid(8),by:id,plays:0,likes:[],rec:[],pub:false};db.obbies[o.id]=o}
+        if(JSON.stringify(o.parts)!==JSON.stringify(parts))o.rec=[];Object.assign(o,{name,desc:str(m.desc,140),theme:num(m.theme,0,3)|0,parts,pub:!!m.pub,upd:Date.now()});this.dirty();return this.card(o,id)}
+      case'obby.get':{const o=obby();return{...this.card(o,id),parts:o.parts,rec:o.rec.slice(0,10).map(r=>({ms:r.ms,nick:r.nick}))}}
+      case'obby.del':{const o=obby();if(o.by!==id)fail('Это чужая игра');delete db.obbies[o.id];this.dirty();return}
+      case'obby.like':{const o=obby();const i=o.likes.indexOf(id);i<0?o.likes.push(id):o.likes.splice(i,1);this.dirty();return this.card(o,id)}
+      case'obby.play':{const o=obby();o.plays++;this.dirty();return}
+      case'obby.done':{const o=obby();const ms=num(m.ms,0,36e5)|0;if(ms<1500)fail('Слишком быстро');if(m.ch===2)return{nr:2,rec:o.rec.slice(0,10).map(r=>({ms:r.ms,nick:r.nick}))};const old=o.rec.find(r=>r.u===id);const best=!m.ch&&(!old||ms<old.ms);if(best){o.rec=o.rec.filter(r=>r.u!==id);o.rec.push({u:id,nick:u.nick,ms});o.rec.sort((a,b)=>a.ms-b.ms);o.rec.length=Math.min(50,o.rec.length)}
+        let got=0;if(!u.fin.includes(o.id)&&o.by!==id&&o.pub){u.fin.push(o.id);got=pay(u,o.by==='sys'?30:10)}this.xp(id,20,'obby');const r=this.roomOf(id);if(r&&r.game==='obby'){const p=r.pl(id);if(!p.score||ms<p.score)p.score=ms;r.say(`${u.nick} дошёл до финиша за ${(ms/1000).toFixed(1)} с`);r.sync()}return{nr:m.ch?1:0,best,got,place:o.rec.findIndex(r=>r.u===id)+1,rec:o.rec.slice(0,10).map(r=>({ms:r.ms,nick:r.nick}))}}
+      case'solo.start':if(Object.hasOwn(SOLO,m.game))c.solo={g:m.game,t:Date.now()};return;
+      case'solo.done':{if(!Object.hasOwn(SOLO,m.game)||!c.solo||c.solo.g!==m.game)fail('Забег не засчитан');const el=(Date.now()-c.solo.t)/1000+1;c.solo=null;const s=Math.min(num(m.s,0,99999),Math.floor(el*({runner:30,stack:4,snake:5,jet:2,floor:1,rain:1,simon:1,nails:3,cake:3}[m.game]||100))),t=db.solo[m.game]=db.solo[m.game]||[],old=t.find(x=>x.u===id),best=s>0&&(!old||s>old.s);if(best){if(old)t.splice(t.indexOf(old),1);t.push({u:id,s});t.sort((a,b)=>b.s-a.s)}
+        const d=dayNo();if(u.sd!==d){u.sd=d;u.sc=0}const K=u.gp.includes('g_solo')?2:1;let got=Math.max(0,Math.min(20*K,Math.floor(s/SOLO[m.game])*K,SOLO_CAP*K-u.sc));u.sc+=got;got=pay(u,got);this.xp(id,Math.min(10,got));return{best,got,place:t.findIndex(x=>x.u===id)+1,top:t.slice(0,7).filter(x=>db.users[x.u]).map(x=>({nick:db.users[x.u].nick,s:x.s}))}}
+      case'pass.buy':{const k=String(m.k),P=Object.hasOwn(PASS,k)&&PASS[k];if(!P)fail('Нет такого геймпасса');if(u.gp.includes(k))fail('Уже твой');if(u.coins<P[2])fail(`Не хватает ${P[2]-u.coins} тубаксов`);u.coins-=P[2];u.gp.push(k);{const r=this.roomOf(id);if(r&&SH.SEA[r.game]&&r.phase!=='play'&&(k==='front'||k==='guard')&&r.role(u,k)){u.srole=k;r.sync()}}u.av=this.dress(u,u.av);this.dirty();this.near(id);this.touch(id);return}
+      case'room.new':{if(!Object.hasOwn(GAMES,m.game))fail('Нет такой игры');if(!u.rich&&AD.opt(db,m.game,'off'))fail('Эту игру админ пока закрыл');let o=null;if(m.game==='obby')o=obby();if(m.game==='board'&&!m.priv)fail('Общий холст бывает только приватным');if(m.game==='talk'&&!m.priv&&!db.cfg.ov)fail('Открытые голосовые выключил админ, сделай приватную');this.out(id);const r=new Room(this,m.game,!!m.priv,o);r.join(u);return r.view(id)}
+      case'room.join':{const r=this.rooms.get(str(m.code,8).toUpperCase());if(!r)fail('Комнаты с таким кодом нет');if(r.pl(id))return r.view(id);if(r.ban.has(id))fail('Тебя выгнали из этой комнаты');if(r.players.length>=r.max)fail('Комната забита');if(r.phase!=='lobby'&&r.game!=='obby'&&!SOLID(r.game))fail('Игра уже идёт, подожди конца раунда');this.out(id);r.join(u);return r.view(id)}
+      case'room.quick':{if(!Object.hasOwn(GAMES,m.game)||m.game==='obby'||m.game==='talk'||m.game==='board')fail('Нет такой игры');if(!u.rich&&AD.opt(db,m.game,'off'))fail('Эту игру админ пока закрыл');let r=[...this.rooms.values()].find(r=>r.game===m.game&&!r.priv&&(r.phase==='lobby'||SOLID(r.game))&&r.players.length<r.max&&!r.pl(id)&&!r.ban.has(id));this.out(id);if(!r||!this.rooms.has(r.code))r=new Room(this,m.game,false,null);r.join(u);return r.view(id)}
+      case'room.leave':this.out(id);return;
+      case'room.invite':{const r=room(),x=other();if(!u.friends.includes(x.id))fail('Звать можно только друзей');if(!this.online(x.id))fail('Друг не в сети, кинь ему код');this.push(x.id,{ev:'invite',from:u.nick,code:r.code,game:r.title});return'Позвали'}
+      case'room.bot':{const r=room();if(r.host!==id)fail('Ботов добавляет хозяин комнаты');if(r.game==='obby')fail('Боты не умеют прыгать');if(r.game==='talk'||r.game==='board'||r.game==='island'||r.game==='night')fail('Ботам тут делать нечего');if(r.phase!=='lobby'&&r.game!=='tycoon')fail('Игра уже идёт');if(r.players.length>=r.max)fail('Комната забита');r.addBot();return}
+      case'room.kick':{const r=room();if(r.host!==id||m.uid===id)fail('Выгоняет хозяин комнаты');const p=r.pl(m.uid);if(!p)return;if(!p.bot){r.ban.add(m.uid);this.push(m.uid,{ev:'kicked'})}r.leave(m.uid);return}
+      case'adm.do':{if(!u.rich)fail('Только для админа');const r=room(),t=AD.run(r,id,m);if(t[0]==='!')fail(t.slice(1));return t}
+      case'room.role':{const r=room(),v=m.v==null?null:String(m.v);if(r.phase==='play'||!r.roles&&!SH.SEA[r.game])fail('Роль выбирают до начала');r.roles=r.roles||{};if(v){const k=v==='frontp'?'front':v;if(k!=='front'&&k!=='guard')fail('Нет такой роли');if(!u.gp.includes(k))fail(`Нужен геймпасс «${PASS[k][0]}»`);if(!r.role(u,v))fail(k==='front'?'Ведущий уже есть':'Охраны уже двое')}else delete r.roles[id];u.srole=v||'';this.dirty();r.sync();return}
+      case'room.start':{const r=room();if(r.host!==id)fail('Запускает хозяин комнаты');if(r.phase==='play'||r.game==='talk'||r.game==='board')return;if(r.players.length<GAMES[r.game].min)fail('Нужно хотя бы двое: зови друзей или добавь бота');r.start();return}
+      case'room.lobby':{const r=room();if(r.phase==='end'&&r.host===id){r.phase='lobby';r.g=null;r.sync()}return}
+      case'voice':{const r=room();if(!r.priv&&!db.cfg.ov)fail('Голос только в приватках: с рандомами он выключен');if(m.on===false)delete r.voice[id];else r.voice[id]={m:!!m.m};r.sync();return}
+      case'rtc':{const r=this.roomOf(id);if(r&&r.voice[id]&&typeof m.to==='string'&&Object.hasOwn(r.voice,m.to)&&m.d&&JSON.stringify(m.d).length<20000)this.push(m.to,{ev:'rtc',u:id,d:m.d});return}
+      case'dm.open':{const x=other();if(u.un&&u.un[x.id]){delete u.un[x.id];this.dirty();this.touch(id)}return(db.dms[[id,x.id].sort().join('|')]||[]).slice(-100)}
+      case'dm.send':{const x=other();if(!u.friends.includes(x.id))fail('Писать можно только друзьям');const t=str(m.text,400);if(!t)fail('Пусто');const now=Date.now();if(now-(c.lastDm||0)<400)fail('Полегче со спамом');c.lastDm=now;const k=[id,x.id].sort().join('|'),L=db.dms[k]=db.dms[k]||[],e={u:id,t,at:now};L.push(e);if(L.length>100)L.shift();x.un=x.un||{};x.un[id]=(x.un[id]||0)+1;this.dirty();this.push(x.id,{ev:'dm',from:id,nick:u.nick,e});this.push(id,{ev:'dm',from:x.id,mine:1,e});this.touch(x.id);return}
+      case'room.chat':{const r=room();const now=Date.now();if(now-(c.lastChat||0)<500)fail('Полегче со спамом');c.lastChat=now;const x=str(m.text,120);if(x)r.chatFrom(id,x);return}
+      case'act':{const r=room();if(r.phase==='play'&&r.logic){const e=r.logic.act(r,r.pl(id),m);if(e)fail(e)}return}
+      case'pos':{const r=this.roomOf(id);if(r&&r.logic&&r.logic.move&&r.phase==='play'&&r.g&&Array.isArray(m.p)&&m.p.length>=3){r.logic.move(r,id,m.p.slice(0,5).map(v=>num(v,-9999,9999)));return}if(r&&(r.game==='obby'||(r.game==='bomb'||r.game==='rat'&&r.g&&r.g.stage==='run'&&!r.g.dead.includes(id))&&r.phase==='play')&&Array.isArray(m.p)&&m.p.length>=3){const p=m.p.slice(0,5).map(v=>num(v,-9999,9999));if(r.game!=='obby')r.g.pos[id]=p;r.cast({ev:'pos',u:id,p},id)}return}
+      default:{if(Object.hasOwn(CL.run,m.t)){CL.roll(this);return CL.run[m.t].call(this,{id,u,m,c,fail})}fail('Не понял команду')}}
+  }
+  session(c,id){const t=this.opt.newToken?this.opt.newToken():uid(24);this.db.sessions[this.opt.token?this.opt.token(t):t]=id;this.dirty();return{token:t,...this.attach(c,id)}}
+  befriend(u,x){for(const[a,b]of[[u,x],[x,u]]){a.reqs=a.reqs.filter(f=>f!==b.id);if(!a.friends.includes(b.id))a.friends.push(b.id)}this.dirty();this.touch(u.id);this.touch(x.id);return'Теперь вы друзья'}
+  out(id){const r=this.roomOf(id);if(r)r.leave(id)}
+}
+
+class Room{
+  constructor(hub,game,priv,o){this.hub=hub;this.game=game;this.priv=priv;this.max=GAMES[game].max;this.title=o?o.name:GAMES[game].name;this.oid=o&&o.id;do this.code=uid(5).toUpperCase();while(hub.rooms.has(this.code));hub.rooms.set(this.code,this);this.players=[];this.chat=[];this.ban=new Set();this.voice={};this.ci=0;this.phase=game==='obby'?'play':'lobby';this.logic=LOGIC[game];this.g=null;this.tm=new Set();if(SOLID(game)){this.phase='play';this.g={};this.logic.start(this)}}
+  pl(id){return this.players.find(p=>p.uid===id)}
+  join(u){this.players.push({uid:u.id,nick:u.nick,av:u.av,vip:u.gp.includes('vip'),on:true,score:0,clan:CL.tag(this.hub.db,u)});if(!this.host)this.host=u.id;if(SH.SEA[this.game]){const w=u.srole==null?['front','guard'].find(k=>u.gp.includes(k)):u.srole;if(w&&u.gp.includes(w==='frontp'?'front':w))this.role(u,w)}if(SOLID(this.game))this.logic.join(this,this.pl(u.id));this.say(`${u.nick} зашёл`);this.sync();this.hub.near(u.id)}
+  // роль в «Игре на вылет»: один ведущий (открытый или тайный), двое охранников
+  role(u,v){const R=this.roles=this.roles||{},f=x=>x==='guard'?0:1,o=Object.keys(R).filter(x=>x!==u.id&&this.pl(x)&&f(R[x])===f(v));if(o.length>=(f(v)?1:2))return false;R[u.id]=v;return true}
+  addBot(){const used=this.players.map(p=>p.nick);const n=pick(D.BOTS.filter(b=>!used.includes(b)));this.players.push({uid:'bot-'+uid(6),nick:n,av:IT.rand(),bot:true,on:true,score:0});if(this.game==='tycoon')this.logic.join(this,this.players.at(-1));this.sync()}
+  leave(id){const p=this.pl(id);if(!p)return;clearTimeout(p.gone);delete this.voice[id];this.players=this.players.filter(x=>x!==p);const hum=this.players.filter(x=>!x.bot);
+    if(!hum.length){this.clear();this.hub.rooms.delete(this.code);this.hub.near(id);return}
+    if(this.host===id)this.host=hum[0].uid;this.say(`${p.nick} вышел`);if(this.phase==='play'&&this.game!=='obby'){if(this.players.length<GAMES[this.game].min)this.end();else this.logic.left&&this.logic.left(this,p)}this.sync();this.hub.near(id)}
+  after(ms,f){const t=setTimeout(()=>{this.tm.delete(t);f()},ms);this.tm.add(t);return t}
+  clear(){for(const t of this.tm)clearTimeout(t);this.tm.clear()}
+  // новый этап: сбрасывает прежние таймеры и ставит дедлайн
+  stage(s,ms,f){this.clear();this.g.stage=s;this.g.dl=Date.now()+ms;this.g.len=ms;this.g.sf=f;this.g.tt=this.after(ms,f)}
+  // настройка игры из админки и геймпасс игрока
+  o(k){return AD.opt(this.hub.db,this.game,k)}
+  has(u,k){const x=this.hub.db.users[u];return!!x&&x.gp.includes(k)}
+  cast(m,not){for(const p of this.players)if(!p.bot&&p.uid!==not)this.hub.push(p.uid,m)}
+  say(t,who,k,u,v){this.chat.push({t,who,k,u,v,i:++this.ci});if(this.chat.length>80)this.chat.shift()}
+  chatFrom(id,x){const p=this.pl(id);if(this.phase==='play'&&this.logic&&this.logic.chat&&this.logic.chat(this,p,x))return this.sync();this.say(this.priv?x:clean(x),p.nick,null,id);this.sync()}
+  view(id,lite){const v={code:this.code,game:this.game,title:this.title,priv:this.priv,host:this.host,max:this.max,phase:this.phase,oid:this.oid,players:this.players.map(({uid,nick,av,bot,on,score,vip,clan})=>({uid,nick,av,bot,on,score,vip,clan})),vo:this.priv||!!this.hub.db.cfg.ov,gp:AD.passOf(this.game),roles:this.roles&&Object.fromEntries(Object.entries(this.roles).filter(([u,v])=>v!=='frontp'||u===id)),chat:this.chat.filter(c=>!c.v||c.v.includes(id)).slice(-50).map(({v,...c})=>c),voice:Object.fromEntries(Object.entries(this.voice).map(([u,v])=>[u,{m:v.m,w:voiceRule(this,u),g:this.game==='bomb'&&this.phase==='play'&&this.g.out.includes(u)}]))};
+    if(this.game==='board'&&!lite)v.board=this.board||[];
+    if(this.g){v.g=this.logic.view(this,id);if(lite)delete v.g.strokes;v.g.stage=this.g.stage;v.g.left=Math.max(0,(this.g.dl||0)-Date.now());v.g.len=this.g.len}const a=this.hub.db.users[id];if(a&&a.rich&&!a.eyeOff)v.eye=eye(this);return v}
+  sync(){for(const p of this.players)if(!p.bot)this.hub.push(p.uid,{ev:'room',room:this.view(p.uid,true)})}
+  start(){this.players.forEach(p=>p.score=0);this.phase='play';this.g={};this.logic.start(this);this.sync()}
+  end(){this.clear();this.phase='end';this.g&&(this.g.stage='end');const top=Math.max(...this.players.map(p=>p.score)),W=this.g&&this.g.wins;for(const p of this.players)if(!p.bot){const w=W?W.includes(p.uid):p.score===top&&top>0;this.hub.xp(p.uid,10+(w?25:0),w&&this.players.length>1?'wins':'games',this.o('pay')/100)}this.sync()}
+  bots(){return this.players.filter(p=>p.bot)}
+}
+
+const LOGIC={
+ whoami:{
+  start(r){const g=r.g;g.role={};g.done=[];g.hist={};g.order=shuffle(r.players.map(p=>p.uid));g.turn=-1;g.n=0;r.players.forEach(p=>g.hist[p.uid]=[]);
+    // каждый придумывает персонажа следующему по кругу
+    g.gives={};g.order.forEach((u,i)=>g.gives[u]=g.order[(i+1)%g.order.length]);const deck=shuffle(D.ROLES).map(x=>x[0]);g.deck=deck;g.sug={};r.players.forEach(p=>g.sug[p.uid]=deck.splice(0,4));
+    r.bots().forEach(p=>g.role[g.gives[p.uid]]=deck.pop());r.stage('write',r.o('write')*1000,()=>this.go(r))},
+  go(r){const g=r.g;r.players.forEach(p=>{if(!g.role[p.uid])g.role[p.uid]=g.deck.pop()});this.next(r);r.sync()},
+  alive(r){return r.g.order.filter(u=>r.pl(u)&&!r.g.done.includes(u))},
+  next(r){const g=r.g;const a=this.alive(r);if(!a.length||g.n>=r.players.length*14||(a.length===1&&g.done.length&&r.players.length>2))return r.end();
+    do g.turn=(g.turn+1)%g.order.length;while(!a.includes(g.order[g.turn]));g.streak=0;this.ask(r)},
+  ask(r){const g=r.g;g.n++;g.q=null;g.votes={};const u=g.order[g.turn];r.stage('ask',r.o('ask')*1000,()=>{r.say('Время вышло, ход дальше');this.next(r);r.sync()});const p=r.pl(u);if(p.bot)r.after(1800+rnd(1500),()=>this.botAsk(r,p))},
+  botAsk(r,p){const g=r.g,h=g.hist[p.uid];const c=D.ROLES.filter(([n,a])=>h.every(x=>{const i=D.QS.indexOf(x.q);return i<0||x.a===2||a[i]==='2'||+a[i]===x.a})).filter(([n])=>!h.some(x=>x.guess===n));
+    const free=D.QS.filter(q=>!h.some(x=>x.q===q));if(c.length&&(c.length<=2||!free.length))return this.guess(r,p,pick(c)[0]);
+    if(!free.length)return this.guess(r,p,pick(D.ROLES)[0]);
+    const bal=q=>{const i=D.QS.indexOf(q);return Math.abs(c.filter(x=>x[1][i]==='1').length-c.length/2)+Math.random()*2};this.putQ(r,p,free.sort((a,b)=>bal(a)-bal(b))[0])},
+  putQ(r,p,q){const g=r.g;g.q=q;g.votes={};r.stage('answer',20000,()=>this.tally(r));r.bots().filter(b=>b!==p).forEach(b=>r.after(700+rnd(2000),()=>{const i=D.QS.findIndex(x=>norm(x)===norm(q)),ro=D.ROLES.find(x=>x[0]===g.role[p.uid]);this.vote(r,b,i>=0&&ro?+ro[1][i]:2)}));r.sync()},
+  vote(r,p,a){const g=r.g,t=g.order[g.turn];if(g.stage!=='answer'||p.uid===t)return;g.votes[p.uid]=a;if(r.players.every(x=>x.uid===t||!x.on||x.uid in g.votes))this.tally(r);r.sync()},
+  tally(r){const g=r.g,u=g.order[g.turn],v=Object.values(g.votes),y=v.filter(x=>x===1).length,n=v.filter(x=>x===0).length;const a=y>n?1:n>y?0:2;g.hist[u].push({q:g.q,a});const nick=(r.pl(u)||{}).nick;r.say(`${nick}: ${g.q} ${['Нет','Да','Хз'][a]}`);g.last={q:g.q,a};
+    r.stage('show',1800,()=>{g.streak++;if(a!==0&&g.streak<4&&r.pl(u))this.ask(r);else this.next(r);r.sync()});r.sync()},
+  guess(r,p,x){const g=r.g;x=str(x,40);const ok=same(x,g.role[p.uid]);g.last={guess:x,ok,who:p.uid};g.hist[p.uid].push({q:`Я ${x}?`,a:ok?1:0,guess:x});if(ok){p.score=Math.max(20,100-20*g.done.length);g.done.push(p.uid);r.say(`${p.nick} угадал: ${g.role[p.uid]}!`,null,'win')}else r.say(`${p.nick} думал, что он ${x}. Мимо`);
+    r.stage('show',2600,()=>{this.next(r);r.sync()});r.sync()},
+  act(r,p,m){const g=r.g;if(g.stage==='write'&&m.a==='role'){const x=str(m.v,32);if(norm(x).length<2)return'Напиши персонажа';const to=g.gives[p.uid];if(to===p.uid)return;g.role[to]=x;if(r.players.every(q=>g.role[g.gives[q.uid]]||!r.pl(g.gives[q.uid])))this.go(r);return void r.sync()}
+    if(m.a==='vote')return void this.vote(r,p,num(m.v,0,2,2)|0);
+    if(g.stage!=='ask'||g.order[g.turn]!==p.uid)return'Сейчас не твой ход';const x=str(m.v,90);if(norm(x).length<2)return'Пусто';if(m.a==='guess')this.guess(r,p,x);else if(m.a==='ask')this.putQ(r,p,/\?$/.test(x)?x:x+'?')},
+  left(r,p){const g=r.g;if(g.stage==='write')return;if(g.order[g.turn]===p.uid)this.next(r);else if(g.stage==='answer'&&r.players.every(x=>x.uid===g.order[g.turn]||x.uid in g.votes))this.tally(r)},
+  view(r,id){const g=r.g,end=r.phase==='end';const role={};for(const p of r.players)role[p.uid]=g.stage==='write'?null:(p.uid!==id||g.done.includes(id)||end)?g.role[p.uid]:null;
+    return{role,to:g.gives[id],wrote:!!g.role[g.gives[id]],sug:g.sug[id],turn:g.order[g.turn],q:g.q,votes:Object.keys(g.votes||{}),my:(g.votes||{})[id],last:g.last,hist:g.hist[id]||[],lt:((g.hist[id]||[]).length>=6||r.has(id,'g_whoami'))&&g.role[id]&&g.stage!=='write'?g.role[id][0].toUpperCase():null,done:g.done,qs:D.QS}}
+ },
+ words:{
+  start(r){const g=r.g;g.used=[];g.life={};r.players.forEach(p=>g.life[p.uid]=r.o('life')+(r.has(p.uid,'g_words')?1:0));g.order=shuffle(r.players.map(p=>p.uid));g.turn=-1;g.word=pick(D.COMMON);g.used.push(g.word);g.n=0;this.next(r)},
+  letter(w){for(let i=w.length-1;i>=0;i--)if(!'ьъый'.includes(w[i]))return w[i]},
+  alive(r){return r.g.order.filter(u=>r.pl(u)&&r.g.life[u]>0)},
+  next(r){const g=r.g,a=this.alive(r);if(a.length<2)return this.fin(r);do g.turn=(g.turn+1)%g.order.length;while(!a.includes(g.order[g.turn]));g.n++;this.turn(r)},
+  turn(r){const g=r.g,u=g.order[g.turn],ms=Math.max(Math.min(8000,r.o('sec')*1000),r.o('sec')*1000-g.n*250);r.stage('turn',ms,()=>{const p=r.pl(u);if(p){g.life[u]--;r.say(g.life[u]?`${p.nick} затупил. Минус жизнь`:`${p.nick} вылетел`)}this.next(r);r.sync()});const p=r.pl(u);
+    if(p.bot&&Math.random()>Math.min(.5,.1+g.n*.008))r.after(1500+rnd(Math.max(1,Math.min(5000,ms-3500))),()=>{const l=this.letter(g.word);const w=pick(D.COMMON.filter(w=>w[0]===l&&!g.used.includes(w)));if(w)this.put(r,p,w)})},
+  put(r,p,x){const g=r.g;const w=norm(x).replace(/ /g,'');const l=this.letter(g.word);if(w[0]!==l)return`Нужно слово на «${l.toUpperCase()}»`;if(g.used.includes(w))return'Это слово уже было';if(!WORDS.has(w))return'Нет такого существительного в словаре';g.used.push(w);g.word=w;g.by=p.uid;p.score+=w.length;this.next(r);r.sync()},
+  fin(r){const a=this.alive(r);a.forEach(u=>r.pl(u).score+=30);if(a[0])r.say(`${r.pl(a[0]).nick} выжил в словесной мясорубке`,null,'win');r.end()},
+  act(r,p,m){if(m.a==='hint'){const g=r.g;g.hl=g.hl||{};if((g.hl[p.uid]||0)>=2)return'Подсказки кончились';if(g.order[g.turn]!==p.uid)return'Сейчас не твой ход';const l=this.letter(g.word),w=pick(D.COMMON.filter(w=>w[0]===l&&!g.used.includes(w)));if(!w)return'Сам не знаю';g.hl[p.uid]=(g.hl[p.uid]||0)+1;r.hub.push(p.uid,{ev:'toast',t:'Скажи: '+w});return void r.sync()}if(m.a!=='word')return;if(r.g.order[r.g.turn]!==p.uid)return'Сейчас не твой ход';return this.put(r,p,str(m.v,24))},
+  left(r,p){const g=r.g;if(this.alive(r).length<2)this.fin(r);else if(g.order[g.turn]===p.uid)this.next(r)},
+  view(r,id){const g=r.g;return{hl:2-((g.hl||{})[id]||0),word:g.word,by:g.by,need:this.letter(g.word),turn:g.order[g.turn],life:g.life,used:g.used.slice(-14),cnt:g.used.length}}
+ },
+ math:{
+  start(r){r.g.n=0;r.g.sr={};this.next(r)},
+  make(n){const a=(x,y)=>x+rnd(y-x+1);const k=n<3?rnd(2):n<6?2+rnd(2):n<9?3+rnd(3):5+rnd(2);let x,y,z;
+    if(k===0){x=a(6,49);y=a(6,49);return[`${x} + ${y}`,x+y]}if(k===1){x=a(30,99);y=a(5,29);return[`${x} − ${y}`,x-y]}
+    if(k===2){x=a(3,9);y=a(4,12);return[`${x} × ${y}`,x*y]}if(k===3){x=a(3,9);y=a(3,9);z=a(5,40);return[`${x} × ${y} + ${z}`,x*y+z]}
+    if(k===4){y=a(3,9);x=a(4,15);return[`${x*y} ÷ ${y}`,x]}if(k===5){x=a(11,19);y=a(3,9);z=a(5,30);return[`${x} × ${y} − ${z}`,x*y-z]}
+    x=a(3,12);y=a(2,9);z=a(2,6);return[`(${x} + ${y}) × ${z}`,(x+y)*z]},
+  next(r){const g=r.g;if(g.n>=r.o('n'))return r.end();const[q,v]=this.make(g.n);g.n++;g.q=q;g.v=v;g.ans={};r.stage('q',(r.o('sec')+(g.n<7?0:4))*1000,()=>this.show(r));r.bots().forEach(b=>r.after(3500+rnd(8000),()=>this.put(r,b,Math.random()<.72?v:v+pick([-10,-1,1,2,10]))))},
+  put(r,p,v){const g=r.g;if(g.stage!=='q'||p.uid in g.ans)return;const ok=v===g.v;let pt=ok?50+Math.round(50*Math.max(0,g.dl-Date.now())/g.len):0;g.sr[p.uid]=ok?(g.sr[p.uid]||0)+1:0;if(ok)pt+=Math.min(50,10*(g.sr[p.uid]-1));if(ok&&r.has(p.uid,'g_math'))pt=Math.round(pt*1.25);g.ans[p.uid]={ok,pt,v};p.score+=pt;if(r.players.every(x=>x.uid in g.ans||!x.on))this.show(r);r.sync()},
+  show(r){const g=r.g;r.stage('show',2600,()=>{this.next(r);r.sync()});r.sync()},
+  act(r,p,m){if(m.a!=='ans')return;const v=parseInt(String(m.v).replace('−','-'),10);if(!Number.isFinite(v))return'Нужно число';this.put(r,p,v)},
+  left(r){const g=r.g;if(g.stage==='q'&&r.players.every(x=>x.uid in g.ans))this.show(r)},
+  view(r,id){const g=r.g,s=g.stage!=='q';return{n:g.n,of:r.o('n'),sr:g.sr,q:g.q,v:s?g.v:null,done:Object.keys(g.ans),my:g.ans[id]?(s?g.ans[id]:{v:g.ans[id].v}):null,ans:s?g.ans:null}}
+ },
+ draw:{
+  start(r){const g=r.g,o=shuffle(r.players.map(p=>p.uid));g.order=r.players.length<5?[...o,...o]:o;g.i=-1;this.next(r)},
+  next(r){const g=r.g;do g.i++;while(g.i<g.order.length&&!r.pl(g.order[g.i]));if(g.i>=g.order.length)return r.end();g.strokes=[];g.ok=[];g.word=null;const p=r.pl(g.order[g.i]);
+    if(p.bot){g.was=g.was||[];const w=pick(Object.keys(D.PICS).filter(x=>!g.was.includes(x)));g.was.push(w);g.opts=[w];r.stage('pick',2500,()=>this.go(r,w))}else{g.opts=shuffle(D.DRAW).slice(0,Math.max(r.o('opts'),r.has(p.uid,'g_draw')?5:0));r.stage('pick',15000,()=>this.go(r,g.opts[0]))}},
+  go(r,w){const g=r.g,me=r.pl(g.order[g.i]);g.word=w;g.hint=[];r.stage('draw',r.o('sec')*1000,()=>this.show(r));
+    if(me.bot){const L=[];for(const s of D.PICS[w])for(let i=2;i+3<s.length;i+=2)L.push({c:s[0],w:s[1],p:s.slice(i,i+4)});L.forEach((s,i)=>r.after(800+i*Math.min(260,22000/L.length),()=>this.stroke(r,s)))}
+    [.44,.69].forEach(k=>r.after(r.o('sec')*1000*k,()=>{const f=[...w].map((_,j)=>j).filter(j=>!g.hint.includes(j));if(f.length>2){g.hint.push(pick(f));r.sync()}}));
+    r.bots().filter(b=>b!==me).forEach(b=>{for(let t=9000+rnd(8000);t<r.o('sec')*875;t+=9000+rnd(9000)){const k=t;r.after(k,()=>{if(g.ok.includes(b.uid)||!g.strokes.length)return;const x=Math.random()<k/130000?w:pick(D.DRAW);if(!this.chat(r,b,x))r.say(x,b.nick);r.sync()})}});r.sync()},
+  stroke(r,s,not){const g=r.g;if(g.strokes.length<4000)g.strokes.push(s);r.cast({ev:'stroke',s},not)},
+  chat(r,p,x){const g=r.g;if(g.stage!=='draw')return;const me=g.order[g.i];if(p.uid===me||g.ok.includes(p.uid)){if(norm(x).includes(norm(g.word)))return true;return}
+    const a=norm(x),b=norm(g.word);if(a===b){g.ok.push(p.uid);p.score+=Math.max(30,Math.round(100*Math.max(0,g.dl-Date.now())/g.len))+10;const d=r.pl(me);if(d)d.score+=25;r.say(`${p.nick} угадал!`,null,'win');if(r.players.every(q=>q.uid===me||g.ok.includes(q.uid)||!q.on))this.show(r);return true}
+    if(b.length>3&&lev(a,b)===1){r.hub.push(p.uid,{ev:'toast',t:'Горячо! Почти угадал'});return true}},
+  show(r){r.stage('show',4000,()=>{this.next(r);r.sync()});r.sync()},
+  act(r,p,m){const g=r.g;if(g.order[g.i]!==p.uid)return;if(m.a==='pick'&&g.stage==='pick'&&g.opts.includes(m.v))return void this.go(r,m.v);if(g.stage!=='draw')return;
+    if(m.a==='clear'){g.strokes=[];r.cast({ev:'wipe'},p.uid)}
+    if(m.a==='stroke'&&m.s&&Array.isArray(m.s.p)&&/^#[0-9a-f]{6}$/i.test(m.s.c))this.stroke(r,{...(m.s.f?{f:1}:{}),c:m.s.c,w:num(m.s.w,1,60,5),p:m.s.p.slice(0,200).map(v=>Math.round(num(v,-50,450)))},p.uid)},
+  left(r,p){if(r.g.order[r.g.i]===p.uid&&r.g.stage!=='show')this.next(r)},
+  view(r,id){const g=r.g,me=g.order[g.i],open=g.stage==='show'||r.phase==='end'||id===me||g.ok.includes(id);return{who:me,opts:g.stage==='pick'&&id===me?g.opts:null,word:g.word?(open?g.word:[...g.word].map((c,i)=>g.hint.includes(i)?c:'_').join('')):null,ok:g.ok,round:g.i+1,of:g.order.length,open,strokes:g.stage==='draw'||g.stage==='show'?g.strokes:[],key:g.i}}
+ },
+ bomb:{
+  start(r){const g=r.g;g.pos={};g.out=[];g.n=0;shuffle(r.players).forEach((p,i,A)=>{const a=i/A.length*6.283;g.pos[p.uid]=[+(Math.cos(a)*10.6).toFixed(2),.55,+(Math.sin(a)*10.6).toFixed(2),0,0]});g.spawn=JSON.parse(JSON.stringify(g.pos));this.round(r)},
+  alive(r){return r.players.filter(p=>!r.g.out.includes(p.uid))},
+  round(r){const g=r.g,a=this.alive(r);if(a.length<2)return this.fin(r);g.n++;g.it=pick(a).uid;g.it2=a.length>=6?pick(a.filter(p=>p.uid!==g.it)).uid:null;g.cool=g.cool2=Date.now()+1500;if(g.it2)r.say('Бомб две! Следите за обеими');r.stage('run',Math.max(Math.min(10000,r.o('sec')*1000),r.o('sec')*1000-g.n*1200),()=>this.boom(r));this.loop(r)},
+  loop(r){r.after(100,()=>{this.tick(r);if(r.g&&r.g.stage==='run')this.loop(r)})},
+  tick(r){const g=r.g,now=Date.now(),A=this.alive(r);g.fast=g.fast||{};if(!g.pu&&now>(g.pt||(g.pt=now+4000))){let x,z;do{x=rnd(19)-9;z=rnd(19)-9}while(PH.BOX.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.9&&Math.abs(z-b)<d/2+.9));g.pu=[x,z];r.sync()}if(g.pu){const t=A.find(q=>Math.hypot(g.pos[q.uid][0]-g.pu[0],g.pos[q.uid][2]-g.pu[1])<1.2);if(t){g.fast[t.uid]=now;g.pu=null;g.pt=now+6000;r.sync()}}
+    for(const b of A)if(b.bot){const p=g.pos[b.uid],me=b.uid===g.it||b.uid===g.it2,H=[g.it,g.it2].filter(x=>x&&x!==b.uid&&g.pos[x]).map(x=>g.pos[x]).sort((c,d)=>Math.hypot(c[0]-p[0],c[2]-p[2])-Math.hypot(d[0]-p[0],d[2]-p[2]))[0]||g.pos[g.it];g.mind=g.mind||{};const m=g.mind[b.uid]=g.mind[b.uid]||{t:0,x:0,z:0};let x,z;
+      if(me){const T=A.filter(q=>q!==b&&q.uid!==g.it&&q.uid!==g.it2).map(q=>g.pos[q.uid]).sort((c,d)=>Math.hypot(c[0]-p[0],c[2]-p[2])-Math.hypot(d[0]-p[0],d[2]-p[2]))[0];x=T[0]-p[0];z=T[2]-p[2]}
+      else{if(now>m.t){m.t=now+600+rnd(900);m.x=Math.random()*2-1;m.z=Math.random()*2-1}const d=Math.hypot(p[0]-H[0],p[2]-H[2])||1,k=d<8?1.6:.2;x=(p[0]-H[0])/d*k+m.x*.8-p[0]*.05*(Math.abs(p[0])>8?3:1);z=(p[2]-H[2])/d*k+m.z*.8-p[2]*.05*(Math.abs(p[2])>8?3:1)}
+      const L=Math.hypot(x,z)||1,v=(me?.83:.66)*(now-(g.fast[b.uid]||0)<4500?1.35:1);p[0]+=x/L*v;p[2]+=z/L*v;for(const[bx,bz,w,d]of PH.BOX){const dx=p[0]-bx,dz=p[2]-bz,ox=w/2+.5-Math.abs(dx),oz=d/2+.5-Math.abs(dz);if(ox>0&&oz>0){if(ox<oz){p[0]+=ox*(dx<0?-1:1);p[2]+=.45*(z<0?-1:1)}else{p[2]+=oz*(dz<0?-1:1);p[0]+=.45*(x<0?-1:1)}}}
+      p[0]=+num(p[0],-11.4,11.4).toFixed(2);p[2]=+num(p[2],-11.4,11.4).toFixed(2);p[3]=+Math.atan2(x,z).toFixed(2);r.cast({ev:'pos',u:b.uid,p})}
+    for(const[k,c]of[['it','cool'],['it2','cool2']])if(g[k]&&now>g[c]&&g.pos[g[k]]){const h=g.pos[g[k]],t=A.find(q=>q.uid!==g.it&&q.uid!==g.it2&&Math.hypot(g.pos[q.uid][0]-h[0],g.pos[q.uid][2]-h[2])<1.45&&Math.abs(g.pos[q.uid][1]-h[1])<1.5);if(t){g[k]=t.uid;g[c]=now+900;r.sync()}}},
+  boom(r){const g=r.g,p=r.pl(g.it);if(p)p.score=g.out.length*20;g.last=g.it;g.out.push(g.it);if(p)r.say(`${p.nick} разлетелся на кубики`);const p2=g.it2&&g.it2!==g.it&&r.pl(g.it2);g.last2=p2?g.it2:null;if(p2){p2.score=p?p.score:0;g.out.push(g.it2);r.say(`${p2.nick} тоже`)}r.stage('boom',2200,()=>{this.round(r);r.sync()});r.sync()},
+  fin(r){const a=this.alive(r)[0];if(a){a.score=r.g.out.length*20+50;r.say(`${a.nick} выжил`,null,'win')}r.end()},
+  act(){},
+  left(r,p){const g=r.g;if(this.alive(r).length<2)return this.fin(r);if(g.it2===p.uid)g.it2=null;if(g.it===p.uid&&g.stage==='run'){if(g.it2){g.it=g.it2;g.it2=null;r.sync()}else this.round(r)}},
+  view(r,id){const g=r.g;return{it:g.stage==='run'?g.it:null,it2:g.stage==='run'?g.it2:null,last:g.last,last2:g.last2,out:g.out,n:g.n,at:g.spawn[id],pos:g.pos,pu:g.pu||null,fast:g.fast||{}}}
+ },
+ lie:{
+  start(r){r.g.n=0;r.g.deck=shuffle(D.FACTS).slice(0,r.o('n'));this.next(r)},
+  next(r){const g=r.g;if(g.n>=g.deck.length)return r.end();const[q,a,f]=g.deck[g.n++];Object.assign(g,{q,a,f,lie:{},vote:{},opts:null});r.stage('lie',r.o('sec')*1000,()=>this.open(r));const F=shuffle(f);r.bots().forEach((b,i)=>r.after(2500+rnd(5000),()=>{g.lie[b.uid]=F[i%F.length];this.chk(r);r.sync()}))},
+  chk(r){const g=r.g;if(g.stage==='lie'&&r.players.every(p=>g.lie[p.uid]||!p.on))this.open(r)},
+  open(r){const g=r.g,O=[{t:g.a,ok:true,by:[]}];for(const p of r.players){const t=g.lie[p.uid];if(!t)continue;const e=O.find(o=>norm(o.t)===norm(t));e?e.by.push(p.uid):O.push({t,by:[p.uid]})}for(const t of shuffle(g.f))if(O.length<4&&!O.some(o=>norm(o.t)===norm(t)))O.push({t,by:[]});g.opts=shuffle(O);
+    r.stage('vote',25000,()=>this.show(r));r.bots().forEach(b=>r.after(1800+rnd(4000),()=>{const c=g.opts.map((o,i)=>i).filter(i=>!g.opts[i].by.includes(b.uid));const ok=g.opts.findIndex(o=>o.ok);this.vote(r,b,Math.random()<.35?ok:pick(c))}));r.sync()},
+  vote(r,p,i){const g=r.g;if(g.stage!=='vote'||p.uid in g.vote||!g.opts[i]||g.opts[i].by.includes(p.uid))return;g.vote[p.uid]=i;if(r.players.every(x=>x.uid in g.vote||!x.on))this.show(r);r.sync()},
+  show(r){const g=r.g;for(const p of r.players){const o=g.opts[g.vote[p.uid]];if(!o)continue;const K=g.n===g.deck.length?2:1;if(o.ok)p.score+=100*K;else for(const u of o.by){const q=r.pl(u);if(q)q.score+=(r.has(u,'g_lie')?75:50)*K}}r.stage('show',7000,()=>{this.next(r);r.sync()});r.sync()},
+  act(r,p,m){const g=r.g;if(m.a==='lie'&&g.stage==='lie'){const t=str(m.v,40);if(!norm(t))return'Напиши хоть что-нибудь';if(norm(t)===norm(g.a))return'Ого, это и есть правда! Теперь соври';g.lie[p.uid]=t;this.chk(r);r.sync()}if(m.a==='vote')this.vote(r,p,num(m.v,0,20)|0)},
+  left(r){const g=r.g;this.chk(r);if(g.stage==='vote'&&r.players.every(x=>x.uid in g.vote))this.show(r)},
+  view(r,id){const g=r.g,s=g.stage==='show';return{n:g.n,of:g.deck.length,q:g.q,my:g.lie[id],done:Object.keys(g.stage==='lie'?g.lie:g.vote),vote:g.vote[id],opts:g.opts&&g.stage!=='lie'?g.opts.map((o,i)=>({t:o.t,me:o.by.includes(id),...(s?{ok:!!o.ok,by:o.by,v:Object.keys(g.vote).filter(u=>g.vote[u]===i)}:{})})):null}}
+ },
+ four:{
+  start(r){const g=r.g;g.b=Array(42).fill(0);g.who=shuffle(r.players.map(p=>p.uid));g.t=0;g.line=null;g.lastc=null;g.w={};g.k=0;this.turn(r)},
+  again(r){const g=r.g;g.k++;if(g.k>=r.o('win')*2+1||Object.values(g.w).some(n=>n>=r.o('win')))return r.end();g.b=Array(42).fill(0);g.line=null;g.lastc=null;g.t=g.k%2;this.turn(r);r.sync()},
+  // клетка = столбец + строка*7, строка 0 снизу; возвращает номер клетки или -1
+  put(b,c,v){for(let y=0;y<6;y++)if(!b[c+y*7]){b[c+y*7]=v;return c+y*7}return-1},
+  win(b,i){const v=b[i],x=i%7,y=i/7|0;for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]]){const L=[i];for(const s of[-1,1])for(let k=1;k<4;k++){const X=x+dx*s*k,Y=y+dy*s*k;if(X<0||X>6||Y<0||Y>5||b[X+Y*7]!==v)break;L.push(X+Y*7)}if(L.length>=4)return L}return null},
+  ai(b,v){const T=c=>{const q=b.slice(),i=this.put(q,c,v);return i<0?null:[q,i]},M=[0,1,2,3,4,5,6].filter(c=>!b[c+35]);let best=[-1e9,M[0]];for(const c of M){const[q,i]=T(c);let s=3-Math.abs(3-c)+Math.random()*1.5;if(this.win(q,i))s+=1000;const o=b.slice(),j=this.put(o,c,3-v);if(this.win(o,j))s+=300;for(const d of M){const z=q.slice(),k=this.put(z,d,3-v);if(k>=0&&this.win(z,k)){s-=100;break}}if(s>best[0])best=[s,c]}return best[1]},
+  turn(r){const g=r.g,p=r.pl(g.who[g.t]);r.stage('turn',r.o('sec')*1000,()=>this.drop(r,p,this.ai(g.b,g.t+1)));if(p.bot)r.after(700+rnd(1100),()=>this.drop(r,p,Math.random()<.12?rnd(7):this.ai(g.b,g.t+1)))},
+  drop(r,p,c){const g=r.g;if(g.stage!=='turn')return;let i=this.put(g.b,c,g.t+1);if(i<0){if(!p.bot)return'Столбец забит';i=this.put(g.b,this.ai(g.b,g.t+1),g.t+1)}g.lastc=i;g.line=this.win(g.b,i);if(g.line||g.b.every(Boolean)){if(g.line){g.w[p.uid]=(g.w[p.uid]||0)+1;p.score+=100;r.say(`${p.nick} собрал четыре`,null,'win')}else r.say('Ничья, поле кончилось');r.stage('show',3000,()=>this.again(r));return void r.sync()}g.t=1-g.t;this.turn(r);r.sync()},
+  act(r,p,m){if(m.a!=='drop')return;if(r.g.who[r.g.t]!==p.uid)return'Сейчас не твой ход';return this.drop(r,p,num(m.v,0,6)|0)},
+  left(){},
+  view(r){const g=r.g;return{win:r.o('win'),gold:g.who.map(u=>r.has(u,'g_four')),b:g.b,who:g.who,w:g.w,turn:g.who[g.t],line:g.line,lastc:g.lastc}}
+ },
+ five:{
+  start(r){const g=r.g;g.n=0;g.deck=shuffle(D.FIVE).slice(0,r.o('n'));this.next(r)},
+  next(r){const g=r.g;if(g.n>=g.deck.length)return r.end();g.hp={};g.w=g.deck[g.n++];g.t={};g.ok=[];r.players.forEach(p=>g.t[p.uid]=[]);r.stage('play',r.o('sec')*1000,()=>this.show(r));r.bots().forEach(b=>this.bot(r,b))},
+  bot(r,b){const g=r.g;r.after(7000+rnd(12000),()=>{const T=g.t[b.uid];if(!T||g.ok.includes(b.uid)||T.length>=6)return;const c=D.FIVE.filter(w=>T.every(x=>marks(x,w).join()===marks(x,g.w).join()));this.put(r,b,Math.random()<.25?pick(D.FIVE):pick(c)||g.w);this.bot(r,b);r.sync()})},
+  fin(r){const g=r.g;if(g.stage==='play'&&r.players.every(p=>!p.on||g.ok.includes(p.uid)||(g.t[p.uid]||[]).length>=6))this.show(r)},
+  put(r,p,w){const g=r.g,T=g.t[p.uid]=g.t[p.uid]||[];T.push(w);if(w===g.w){g.ok.push(p.uid);p.score+=130-T.length*15+Math.round(40*Math.max(0,g.dl-Date.now())/g.len);r.say(`${p.nick} отгадал за ${T.length}`,null,'win')}this.fin(r)},
+  act(r,p,m){const g=r.g;if(m.a==='hint'&&g.stage==='play'){if(!r.has(p.uid,'g_five'))return'Нужен геймпасс «Подсказка»';if(g.hp[p.uid])return'Подсказка одна на слово';const i=rnd(5);g.hp[p.uid]=`${i+1}-я буква: ${g.w[i].toUpperCase()}`;return void r.sync()}if(m.a!=='try'||g.stage!=='play')return;const T=g.t[p.uid]||[];if(g.ok.includes(p.uid)||T.length>=6)return'Твои попытки кончились';const[e,w]=five(m.v);if(e)return e;if(T.includes(w))return'Это слово ты уже пробовал';this.put(r,p,w);r.sync()},
+  chat(r,p,x){const g=r.g;return g.stage==='play'&&norm(x).includes(g.w)},
+  show(r){r.stage('show',5000,()=>{this.next(r);r.sync()});r.sync()},
+  left(r){this.fin(r)},
+  view(r,id){const g=r.g,s=g.stage!=='play';return{hp:g.hp[id]||null,hc:r.has(id,'g_five'),n:g.n,of:g.deck.length,w:s?g.w:null,ok:g.ok,my:(g.t[id]||[]).map(w=>({w,m:marks(w,g.w)})),oth:Object.fromEntries(r.players.filter(p=>p.uid!==id).map(p=>[p.uid,(g.t[p.uid]||[]).map(w=>marks(w,g.w))]))}}
+ },
+ obby:null
+};
+Object.assign(LOGIC,FT.logic,SH.logic,HR.logic,QU.logic,FN.logic);Object.assign(LOGIC,PT.logic({pick,rnd,shuffle,num,str,norm,IT}));
+const E={PASS,clean,Hub,GAMES,KINDS,cleanParts,norm,same};
+if(node)module.exports=E;else root.TD_ENGINE=E;
+})(this);
