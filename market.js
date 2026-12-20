@@ -2,7 +2,7 @@
 (function(root){
 const node=typeof module!=='undefined',IT=node?require('./items.js'):root.TD_ITEMS,D=node?require('./data.js'):root.TD_DATA;
 // отпечаток кода хозяина: сам код тут не лежит. Нужен версии без сервера (GitHub), чтобы ник A_TRAIN не занял кто попало
-const OWN='e2a3c7214def613152ff860f377025baffb06866a1ecffb1ce9f7976d621d7ff';
+const OWN='f941aed4aeec151d9c86ebe2feffc69a834d15c5268a1b1dfcb71d414cb7aea5';
 // коды, которые работают у всех сразу: [тубаксы, вещь]
 const CODES={'ТУСОДРОМ':[500],'ПЕЛЬМЕНЬ':[300],'ПЕРВЫЙ':[100,'h44'],'УТЮГ':[200,'a52']};
 const FEE=.1,MAX=10,rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)],norm=s=>String(s==null?'':s).trim().toUpperCase().replace(/Ё/g,'Е').replace(/\s+/g,'').slice(0,40);
