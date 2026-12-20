@@ -5,7 +5,7 @@ const node=typeof module!=='undefined';
 const D=node?require('./data.js'):root.TD_DATA;
 const PT=node?require('./party.js'):root.TD_PARTY;
 const FT=node?require('./fight.js'):root.TD_FIGHT,CL=node?require('./club.js'):root.TD_CLUB;const AD=node?require('./adm.js'):root.TD_ADM;const FN=node?require('./fun.js'):root.TD_FUN,AV=node?require('./adv.js'):root.TD_ADV,QU=node?require('./quest.js'):root.TD_QUEST,SOLID=g=>g==='tycoon'||g==='island';const HR=node?require('./hero.js'):root.TD_HERO;const SH=node?require('./show.js'):root.TD_SHOW;
-const IT=node?require('./items.js'):root.TD_ITEMS,MK=node?require('./market.js'):root.TD_MARKET,BL=node?require('./blind.js'):root.TD_BLIND,isA=u=>!!(u&&(u.rich||u.adm)),vr=u=>u.rich?2:u.ver?1:0,MPS={hide:FT.MAPN,blind:BL.MAPN};
+const IT=node?require('./items.js'):root.TD_ITEMS,MK=node?require('./market.js'):root.TD_MARKET,BL=node?require('./blind.js'):root.TD_BLIND,isA=u=>!!(u&&(u.rich||u.adm)),vr=u=>u.rich?2:u.adm?3:u.ver?1:0,MPS={hide:FT.MAPN,blind:BL.MAPN};
 const PH=node?require('./phys.js'):root.TD_PHYS;
 const LV=(node?require('./phys.js'):root.TD_PHYS).LV;
 const WORDS=new Set((node?require('./words.js'):root.TD_WORDS).split(' '));
