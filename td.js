@@ -30,6 +30,16 @@ const FOES={
  wash:{n:'Стиралка-убийца',hp:2300,v:.5,g:500,l:20,arm:5,boss:1,spawn:1,s:1.9,b:[[0,32,0,56,60,44,'#ffffff'],[0,57,22.500,56,10,1.500,'#c4cede'],[0,28,22.800,36,36,1.500,'#7d889c'],[0,28,23.800,27,27,1.500,'#35b6ff'],[0,22,24.800,27,9,1,'#dc1f57'],...eyes(9,46,24.500,9),...[-9,0,9].map(x=>[x,17.500,25.400,5,5,1,'#ffffff']),...M(22,2,14,8,5,8,K)]}
 };
 // карты: углы дороги на поле 14×9
+const DECO={
+ tree:{n:'Ёлка',e:'🎄',h:'Новый год',b:[[0,3,0,4,6,4,'#7a4a2b'],[0,10,0,18,6,18,'#2fa866'],[0,16,0,13,6,13,'#2fa866'],[0,22,0,8,6,8,'#2fa866'],[0,27,0,4,4,4,'#ffb800'],[5,12,6,3,3,3,'#dc1f57'],[-5,18,5,3,3,3,'#2f7bff']]},
+ snow:{n:'Снеговик',e:'⛄',h:'Новый год',b:[[0,6,0,16,12,16,'#ffffff'],[0,16,0,12,10,12,'#ffffff'],[0,24,0,8,8,8,'#ffffff'],[0,24,5,2,2,4,'#ff7a1a'],[0,30,0,9,4,9,'#1c1633'],[-2,25,4.2,1.5,1.5,1,'#1c1633'],[2,25,4.2,1.5,1.5,1,'#1c1633']]},
+ pump:{n:'Тыква',e:'🎃',h:'Хэллоуин',b:[[0,6,0,16,12,16,'#ff7a1a'],[0,13,0,3,4,3,'#2fa866'],[-3,8,8.5,3,3,1,'#1c1633'],[3,8,8.5,3,3,1,'#1c1633'],[0,4,8.5,7,2,1,'#1c1633']]},
+ star:{n:'Звезда',e:'⭐',h:'23 февраля',b:[[0,5,0,3,10,3,'#7a4a2b'],[0,16,0,12,12,3,'#ffb800'],[0,16,0,4,20,3,'#ffb800'],[0,16,0,20,4,3,'#ffb800']]},
+ flow:{n:'Цветок',e:'🌸',h:'8 марта',b:[[0,5,0,2,10,2,'#2fa866'],[0,12,0,4,4,4,'#ffb800'],[0,12,0,12,4,3,'#ff6aa8'],[0,12,0,4,12,3,'#ff6aa8']]},
+ egg:{n:'Яйцо',e:'🥚',h:'Пасха',b:[[0,6,0,10,12,10,'#8c6bff'],[0,6,0,10.5,3,10.5,'#ffb800'],[0,11,0,10.5,2,10.5,'#ffffff']]},
+ cake:{n:'Торт',e:'🎂',h:'День рождения',b:[[0,4,0,18,8,18,'#c98b4f'],[0,10,0,18.5,4,18.5,'#ffffff'],[0,15,0,2,6,2,'#dc1f57'],[0,19,0,2,2,2,'#ffb800']]},
+ sun:{n:'Солнце',e:'☀️',h:'Лето',b:[[0,5,0,3,10,3,'#7a4a2b'],[0,18,0,14,14,3,'#ffb800'],[0,18,0,22,4,2,'#ffb800'],[0,18,0,4,22,2,'#ffb800']]}
+};
 const MAPS=[
  {n:'Кухня',d:'Легко',mul:.45,win:40,th:0,p:[[-1,1],[11,1],[11,4],[2,4],[2,7],[14,7]]},
  {n:'Коридор',d:'Нормально',mul:.58,win:80,th:2,p:[[-1,7],[3,7],[3,1],[7,1],[7,7],[11,7],[11,2],[14,2]]},
@@ -39,21 +49,22 @@ const W=14,H=9;
 const WAVES=[[['sock',8,.9]],[['sock',13,.7]],[['sock',8,.7],['clock',6,.6]],[['iron',4,1.6],['sock',10,.5]],[['clock',16,.45]],[['iron',7,1.2],['clock',8,.5]],[['vac',4,1.6],['sock',18,.4]],[['sofa',1,1],['sock',10,.8]],[['fridge',3,2.6],['clock',14,.4]],[['iron',14,.7],['vac',4,1.4]],[['clock',32,.27]],[['fridge',6,1.8],['vac',5,1.2]],[['iron',22,.45],['sock',26,.25]],[['sofa',2,5],['fridge',5,1.8],['clock',20,.4]],[['wash',1,1],['vac',6,2],['iron',14,1]]];
 class Sim{
   constructor(map,own){this.map=MAPS[map];this.mi=map;this.own=own;this.money=320;this.life=20;this.wave=0;this.units=[];this.foes=[];this.q=[];this.t=0;this.ev=[];this.on=false;this.over=null;this.id=1;const P=this.map.p;this.seg=[];this.len=0;this.road=new Set();
-    for(let i=1;i<P.length;i++){const[a,b]=P[i-1],[c,d]=P[i],l=Math.abs(c-a)+Math.abs(d-b);this.seg.push({a,b,dx:Math.sign(c-a),dz:Math.sign(d-b),l,s:this.len});this.len+=l;for(let k=0;k<=l;k++)this.road.add((a+Math.sign(c-a)*k)+','+(b+Math.sign(d-b)*k))}}
+    for(let i=1;i<P.length;i++){const[a,b]=P[i-1],[c,d]=P[i],l=Math.abs(c-a)+Math.abs(d-b);this.seg.push({a,b,dx:Math.sign(c-a),dz:Math.sign(d-b),l,s:this.len});this.len+=l;for(let k=0;k<=l;k++)this.road.add((a+Math.sign(c-a)*k)+','+(b+Math.sign(d-b)*k))}this.blk=new Set((this.map.dec||[]).map(q=>q[0]+','+q[1]))}
+  dist(x,z){for(const s of this.seg){for(let k=0;k<=s.l;k++)if(s.a+s.dx*k===x&&s.b+s.dz*k===z)return s.s+k}return 0}
   has(k){const u=UNITS[k];return!u.need||this.own.includes(u.need)}
   at(d){let s=this.seg[0];for(const x of this.seg)if(d>=x.s)s=x;const k=Math.min(d-s.s,s.l);return{x:s.a+s.dx*k,z:s.b+s.dz*k,dx:s.dx,dz:s.dz}}
-  free(x,z){return Number.isInteger(x)&&Number.isInteger(z)&&x>=0&&z>=0&&x<W&&z<H&&!this.road.has(x+','+z)&&!this.units.some(u=>u.x===x&&u.z===z)}
+  free(x,z){return Number.isInteger(x)&&Number.isInteger(z)&&x>=0&&z>=0&&x<W&&z<H&&!this.road.has(x+','+z)&&!this.blk.has(x+','+z)&&!this.units.some(u=>u.x===x&&u.z===z)}
   place(k,x,z){const U=UNITS[k];if(!U||!this.has(k)||this.over)return'Этот юнит закрыт';if(this.money<U.c)return'Не хватает монет';if(!this.free(x,z))return'Сюда нельзя';if(U.t==='farm'&&this.units.filter(u=>u.k===k).length>=4)return'Поваров максимум четыре';this.money-=U.c;const u={id:this.id++,k,x,z,lv:1,cd:0,spent:U.c,face:0};this.units.push(u);this.ev.push(['place',u]);return u}
   upCost(u){return u.lv>=4?0:Math.round(UNITS[u.k].c*(.55+.45*u.lv)/10)*10}
   up(u){const c=this.upCost(u);if(!c||this.money<c||this.over)return false;this.money-=c;u.spent+=c;u.lv++;this.ev.push(['up',u]);return true}
   sell(u){if(this.over)return;this.money+=Math.floor(u.spent*.6);this.units=this.units.filter(x=>x!==u);this.ev.push(['sell',u])}
   stat(u){const U=UNITS[u.k];return{dmg:U.dmg*[1,1.7,2.8,4.6][u.lv-1],r:U.r+(U.r?.35*(u.lv-1):0),cd:U.cd*[1,.94,.88,.8][u.lv-1],inc:(U.inc||0)*[1,1.7,2.6,3.8][u.lv-1]}}
-  next(){if(this.on||this.over||this.wave>=WAVES.length)return;this.wave++;this.on=true;let t=0;this.wt=0;this.q=[];for(const[k,n,g]of WAVES[this.wave-1]){let s=t;for(let i=0;i<n;i++)this.q.push({k,t:s+=g});t+=1.5}this.q.sort((a,b)=>a.t-b.t);this.ev.push(['wave',this.wave])}
+  next(){if(this.on||this.over||this.wave>=WAVES.length)return;this.wave++;this.on=true;let t=0;this.wt=0;this.q=[];for(const[k,n,g]of WAVES[this.wave-1]){let s=t;for(let i=0;i<n;i++)this.q.push({k,t:s+=g});t+=1.5}for(const[cx,cz,cw,cn]of(this.map.circ||[]))if(cw===this.wave){const d=this.dist(cx,cz);for(let i=0;i<cn;i++)this.q.push({k:'sock',t:.5+i*.45,d})}this.q.sort((a,b)=>a.t-b.t);this.ev.push(['wave',this.wave])}
   spawn(k,d=0){const F=FOES[k],hp=F.hp*this.map.mul*(1+.17*(this.wave-1)+.012*(this.wave-1)**2);this.foes.push({id:this.id++,k,d,hp,max:hp,slow:0,sp:3})}
   hurt(f,dmg,ap){if(f.hp<=0)return;const a=ap?0:(FOES[f.k].arm||0)*(1+.04*this.wave);f.hp-=Math.max(dmg*.2,dmg-a);if(f.hp<=0){const g=FOES[f.k].g;this.money+=g;this.ev.push(['die',f,g])}}
   // тапок возмездия: бьёт всех на дороге разом
   slap(){if(this.over||!this.foes.length||this.t<(this.sl||0))return false;this.sl=this.t+35;for(const f of this.foes){if(f.x==null)continue;this.hurt(f,FOES[f.k].boss?f.max*.08:Math.max(25,f.max*.45),1);f.slow=Math.max(f.slow,2)}this.ev.push(['slap']);return true}
-  step(dt){if(this.over)return;this.t+=dt;if(this.on){this.wt+=dt;while(this.q.length&&this.q[0].t<=this.wt)this.spawn(this.q.shift().k)}
+  step(dt){if(this.over)return;this.t+=dt;if(this.on){this.wt+=dt;while(this.q.length&&this.q[0].t<=this.wt){const e=this.q.shift();this.spawn(e.k,e.d||0)}}
     for(const f of this.foes){const F=FOES[f.k];f.slow=Math.max(0,f.slow-dt);f.d+=F.v*dt*(f.slow>0?(F.boss?.75:.52):1);const p=this.at(f.d);f.x=p.x;f.z=p.z;f.dx=p.dx;f.dz=p.dz;
       if(F.spawn){f.sp-=dt;if(f.sp<0){f.sp=2.6;this.spawn('sock',Math.max(0,f.d-.6));this.ev.push(['spit',f])}}
       if(F.heal)for(const g of this.foes)if(g!==f&&!FOES[g.k].boss&&g.hp>0&&Math.abs(g.d-f.d)<2)g.hp=Math.min(g.max,g.hp+g.max*.05*dt);
@@ -66,5 +77,5 @@ class Sim{
     this.foes=this.foes.filter(f=>f.hp>0);
     if(this.on&&!this.q.length&&!this.foes.length){this.on=false;let b=70+this.wave*12;for(const u of this.units)b+=Math.round(this.stat(u).inc);this.money+=b;this.ev.push(['clear',this.wave,b]);if(this.wave>=WAVES.length){this.over='win';this.ev.push(['win'])}}}
 }
-const O={UNITS,FOES,MAPS,WAVES,Sim,W,H};if(typeof module!=='undefined')module.exports=O;else root.TD_TD=O;
+const O={UNITS,FOES,MAPS,WAVES,Sim,W,H,DECO};if(typeof module!=='undefined')module.exports=O;else root.TD_TD=O;
 })(this);

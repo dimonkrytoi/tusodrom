@@ -5,13 +5,13 @@ const FLOOR=[['#f7ead0','#efdcb6','#d98c5f'],['#e3d5f5','#d6c4ef','#8a6bb8'],['#
 class TDView{
   // on: cell(x,z), tick(), end(win), snd(k)
   constructor(cv,o){this.o=o;this.sim=new Sim(o.map,o.own);this.sc=new Scene(cv,this.sim.map.th);this.s=this.sc.s;this.cv=cv;this.speed=1;this.fx=[];this.um=new Map();this.fm=new Map();this.mat={};this.zoom=1;this.ac=new AbortController();const S={signal:this.ac.signal};
-    const F=FLOOR[o.map],c=document.createElement('canvas'),q=48;c.width=W*q;c.height=H*q;const x=c.getContext('2d');for(let i=0;i<W;i++)for(let j=0;j<H;j++){x.fillStyle=F[(i+j)%2];x.fillRect(i*q,j*q,q,q)}
+    const F=FLOOR[o.fl!=null?o.fl:o.map],c=document.createElement('canvas'),q=48;c.width=W*q;c.height=H*q;const x=c.getContext('2d');for(let i=0;i<W;i++)for(let j=0;j<H;j++){x.fillStyle=F[(i+j)%2];x.fillRect(i*q,j*q,q,q)}
     const P=this.sim.map.p.map(([a,b])=>[(a+.5)*q,(b+.5)*q]);x.lineJoin='round';for(const[w,cl]of[[q*.96,'#0003'],[q*.86,F[2]]]){x.strokeStyle=cl;x.lineWidth=w;x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke()}x.strokeStyle='#ffffff66';x.lineWidth=3;x.setLineDash([11,15]);x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke();
     const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;const sd=this.m(F[2]),top=new T.MeshStandardMaterial({map:t,roughness:.9}),g=new T.Mesh(box,[sd,sd,top,sd,sd,sd]);g.scale.set(W,.8,H);g.position.y=-.4;g.receiveShadow=true;this.s.add(g);
     // дверь, которую защищаем
     const e=this.sim.map.p.at(-1),d=new T.Group();for(const[a,b,w,h,cl]of[[-.5,.8,.16,1.6,'#7a4a2b'],[.5,.8,.16,1.6,'#7a4a2b'],[0,1.66,1.16,.18,'#7a4a2b'],[0,.8,.86,1.5,'#dc1f57']]){const k=this.b(w,h,.14,cl);k.position.set(a,b,0);d.add(k)}const kn=this.b(.1,.1,.1,'#ffc81f');kn.position.set(.28,.75,-.12);d.add(kn);d.rotation.y=Math.PI/2;d.position.set(X(W-.5),0,Z(e[1]));this.s.add(d);
     this.ring=new T.Mesh(new T.RingGeometry(.985,1,64),new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.9,side:2}));this.disk=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.14,depthWrite:false}));for(const r of[this.ring,this.disk]){r.rotation.x=-Math.PI/2;r.position.y=.03;r.visible=false;this.s.add(r)}
-    this.cell=this.b(.96,.06,.96,'#2fd27a');this.cell.material=new T.MeshBasicMaterial({color:'#2fd27a',transparent:true,opacity:.5});this.cell.visible=false;this.cell.castShadow=false;this.s.add(this.cell);
+    this.decor();this.cell=this.b(.96,.06,.96,'#2fd27a');this.cell.material=new T.MeshBasicMaterial({color:'#2fd27a',transparent:true,opacity:.5});this.cell.visible=false;this.cell.castShadow=false;this.s.add(this.cell);
     this.hpB=new T.SpriteMaterial({color:'#1c1633',depthTest:false});this.hpF=new T.SpriteMaterial({color:'#2fd27a',depthTest:false});this.hpR=new T.SpriteMaterial({color:'#ff3d2e',depthTest:false});
     this.yaw=this.sc.cam.aspect<.9?Math.PI/2:0;this.pit=.98;const pt=new Map();let mv=0;const ray=new T.Raycaster(),pl=new T.Plane(new T.Vector3(0,1,0),0);
     this.pick=ev=>{const b=cv.getBoundingClientRect(),v=new T.Vector3();ray.setFromCamera(new T.Vector2((ev.clientX-b.left)/b.width*2-1,1-(ev.clientY-b.top)/b.height*2),this.sc.cam);if(!ray.ray.intersectPlane(pl,v))return null;const x=Math.round(v.x+(W-1)/2),z=Math.round(v.z+(H-1)/2);return x>=0&&z>=0&&x<W&&z<H?[x,z]:null};
@@ -26,12 +26,15 @@ class TDView{
   // выбор: юнит из панели или уже стоящий
   pickUnit(k){this.hold=k;this.sel=null;this.ring.visible=this.disk.visible=this.cell.visible=false}
   select(u){this.sel=u;this.hold=null;this.cell.visible=false;u?this.range(u.x,u.z,this.sim.stat(u).r):this.range(0,0,0)}
+  decor(){for(const[x,z,B]of(this.o.deco||[])){const g=new T.Group(),sc=.04;for(const b of B){const q=this.b(b[3]*sc,b[4]*sc,b[5]*sc,b[6]);q.position.set(b[0]*sc,b[1]*sc,b[2]*sc);g.add(q)}g.position.set(X(x),0,Z(z));this.s.add(g)}
+    for(const[x,z]of(this.sim.map.circ||[])){const r=new T.Mesh(new T.TorusGeometry(.38,.06,6,24),new T.MeshBasicMaterial({color:'#8c6bff'}));r.rotation.x=Math.PI/2;r.position.set(X(x),.12,Z(z));this.s.add(r);const r2=r.clone();r2.scale.setScalar(.6);this.s.add(r2)}}
+  twb(B){const g=new T.Group(),sc=.055;for(const b of B){const q=this.b(b[3]*sc,b[4]*sc,b[5]*sc,b[6]);q.position.set(b[0]*sc,b[1]*sc,b[2]*sc);g.add(q)}g.anim=()=>{};return g}
   avOf(k){return k==='me'?this.o.av:UNITS[k].av}
   effect(mesh,life,f){this.s.add(mesh);this.fx.push({mesh,life,t:0,f})}
   wave(x,z,r,c){const q=new T.Mesh(new T.RingGeometry(.75,1,32),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.7,side:2,depthWrite:false}));q.rotation.x=-Math.PI/2;q.position.set(X(x),.08,Z(z));q.own=1;this.effect(q,.35,(e,k)=>{q.scale.setScalar(.2+r*k);q.material.opacity=.7*(1-k)})}
   shot(u,h,c,sz,arc,dur,end){const q=this.b(sz,sz,sz,c,arc?'':'e'),a=[X(u.x),.75,Z(u.z)],b=[X(h.x),.4,Z(h.z)];this.effect(q,dur,(e,k)=>{q.position.set(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k+Math.sin(k*Math.PI)*arc,a[2]+(b[2]-a[2])*k);q.rotation.set(k*9,k*7,0);if(k>=1&&end)end()})}
   event(e){const[k,a,b,c]=e;
-    if(k==='place'){const g=buddy(this.avOf(a.k));g.scale.setScalar(.62);g.position.set(X(a.x),0,Z(a.z));g.rotation.y=this.yaw;this.s.add(g);const st=new T.Group();g.add(st);this.um.set(a.id,{g,st,atk:9,u:a});this.o.snd('land');this.wave(a.x,a.z,.9,'#ffffff')}
+    if(k==='place'){const g=this.o.tw?this.twb(this.o.tw):buddy(this.avOf(a.k));g.scale.setScalar(.62);g.position.set(X(a.x),0,Z(a.z));g.rotation.y=this.yaw;this.s.add(g);const st=new T.Group();g.add(st);this.um.set(a.id,{g,st,atk:9,u:a});this.o.snd('land');this.wave(a.x,a.z,.9,'#ffffff')}
     if(k==='up'){const v=this.um.get(a.id);v.st.clear();for(let i=1;i<a.lv;i++){const q=this.b(.2,.2,.2,'#ffc81f','e');q.position.set((i-a.lv/2)*.3,2.35,0);q.rotation.z=.78;v.st.add(q)}v.g.scale.setScalar(.62+.05*(a.lv-1));this.wave(a.x,a.z,1.2,'#ffc81f');this.o.snd('ok');if(this.sel===a)this.select(a)}
     if(k==='sell'){const v=this.um.get(a.id);this.s.remove(v.g);v.g.traverse(q=>{if(q.geometry&&q.geometry!==box)q.geometry.dispose();for(const m of q.material?[].concat(q.material):[])if(!Object.values(this.mat).includes(m)){m.map&&m.map.dispose();m.dispose()}});this.um.delete(a.id);this.select(null);this.o.snd('no')}
     if(k==='hit'){const v=this.um.get(a.id);if(v)v.atk=0;const C={ice:'#7ad7ff',volc:'#ff5a1f',rock:'#ff3d8b',jock:'#ffffff'};
