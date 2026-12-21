@@ -164,7 +164,7 @@ ol.rec{margin:0;padding:0;list-style:none;display:grid;gap:4px}ol.rec li{display
 <script>
 // Сначала смотрим, есть ли сервер. Есть: играем онлайн с друзьями. Нет: играем один, без интернета.
 (function(){
-var F=["words.js", "items.js", "data.js", "phys.js", "party.js", "fight.js", "club.js", "hero.js", "show.js", "quest.js", "blind.js", "market.js", "fun.js", "adv.js", "adm.js", "engine.js", "three.min.js", "world.js", "solo.js", "td.js", "tdview.js", "draw.js", "voice.js", "mini.js", "partyui.js", "fightui.js", "heroui.js", "funui.js", "blindui.js", "advui.js", "questui.js", "showui.js", "resale.js", "blog.js", "app.js"];
+var F=["words.js", "items.js", "data.js", "phys.js", "party.js", "fight.js", "club.js", "hero.js", "show.js", "quest.js", "blind.js", "market.js", "fun.js", "adv.js", "adm.js", "engine.js", "three.min.js", "world.js", "solo.js", "td.js", "tdview.js", "studio.js", "draw.js", "voice.js", "mini.js", "partyui.js", "fightui.js", "heroui.js", "funui.js", "blindui.js", "advui.js", "questui.js", "showui.js", "resale.js", "blog.js", "app.js"];
 var b=document.createElement('p');b.id='boot';b.style.cssText='font:600 18px system-ui,sans-serif;text-align:center;padding:40vh 16px 0';b.textContent='Ищу сервер…';document.body.appendChild(b);
 function go(on,base){window.TD_ONLINE=on;window.TD_BASE=on?base:'';window.TD_WS=(base||location.origin).replace(/^http/,'ws');b.remove();
 F.forEach(function(f){var s=document.createElement('script');s.src=f;s.async=false;document.body.appendChild(s)})}

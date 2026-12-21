@@ -26,7 +26,7 @@ class TDView{
   // выбор: юнит из панели или уже стоящий
   pickUnit(k){this.hold=k;this.sel=null;this.ring.visible=this.disk.visible=this.cell.visible=false}
   select(u){this.sel=u;this.hold=null;this.cell.visible=false;u?this.range(u.x,u.z,this.sim.stat(u).r):this.range(0,0,0)}
-  decor(){for(const[x,z,B]of(this.o.deco||[])){const g=new T.Group(),sc=.04;for(const b of B){const q=this.b(b[3]*sc,b[4]*sc,b[5]*sc,b[6]);q.position.set(b[0]*sc,b[1]*sc,b[2]*sc);g.add(q)}g.position.set(X(x),0,Z(z));this.s.add(g)}
+  decor(){for(const q of(this.o.obj||[]))this.s.add(TD_STUDIO.mk(q,this.o.dm||{}));for(const[x,z,B]of(this.o.deco||[])){const g=new T.Group(),sc=.04;for(const b of B){const q=this.b(b[3]*sc,b[4]*sc,b[5]*sc,b[6]);q.position.set(b[0]*sc,b[1]*sc,b[2]*sc);g.add(q)}g.position.set(X(x),0,Z(z));this.s.add(g)}
     for(const[x,z]of(this.sim.map.circ||[])){const r=new T.Mesh(new T.TorusGeometry(.38,.06,6,24),new T.MeshBasicMaterial({color:'#8c6bff'}));r.rotation.x=Math.PI/2;r.position.set(X(x),.12,Z(z));this.s.add(r);const r2=r.clone();r2.scale.setScalar(.6);this.s.add(r2)}}
   twb(B){const g=new T.Group(),sc=.055;for(const b of B){const q=this.b(b[3]*sc,b[4]*sc,b[5]*sc,b[6]);q.position.set(b[0]*sc,b[1]*sc,b[2]*sc);g.add(q)}g.anim=()=>{};return g}
   avOf(k){return k==='me'?this.o.av:UNITS[k].av}
