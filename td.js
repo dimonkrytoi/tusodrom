@@ -43,10 +43,24 @@ const DECO={
 const MAPS=[
  {n:'Кухня',d:'Легко',mul:.45,win:40,th:0,p:[[-1,1],[11,1],[11,4],[2,4],[2,7],[14,7]]},
  {n:'Коридор',d:'Нормально',mul:.58,win:80,th:2,p:[[-1,7],[3,7],[3,1],[7,1],[7,7],[11,7],[11,2],[14,2]]},
- {n:'Балкон',d:'Жесть',mul:.72,win:150,th:3,p:[[-1,4],[4,4],[4,1],[10,1],[10,7],[7,7],[7,4],[14,4]]}
+ {n:'Балкон',d:'Жесть',mul:.72,win:150,th:3,p:[[-1,4],[4,4],[4,1],[10,1],[10,7],[7,7],[7,4],[14,4]]},
+ {n:'Лобби',d:'Легко',mul:.5,win:60,th:5,p:[[-1,4],[2,4],[2,1],[6,1],[6,7],[10,7],[10,1],[13,1],[13,4],[14,4]],
+  obj:[{k:'cube',x:0,z:7,sx:2,sy:.6,sz:1.2,c:'#2f7bff'},{k:'cube',x:0,z:8,sx:2,sy:1,sz:.4,c:'#2f7bff'},{k:'cyl',x:4,z:4,sx:1.2,sy:.5,sz:1.2,c:'#ffb800'},{k:'ball',x:4,z:4,y:.5,sx:.7,sy:.7,sz:.7,c:'#dc1f57'},{k:'cube',x:8,z:3,sx:1,sy:.4,sz:1,c:'#2fa866'},{k:'cube',x:12,z:7,sx:2,sy:.6,sz:1.2,c:'#8c6bff'},{k:'cube',x:12,z:8,sx:2,sy:1,sz:.4,c:'#8c6bff'},{k:'cone',x:12,z:0,sx:.8,sy:1.4,sz:.8,c:'#2fa866'},{k:'cone',x:0,z:0,sx:.8,sy:1.4,sz:.8,c:'#2fa866'},{k:'star',x:8,z:5}]},
+ {n:'Снежная гора',d:'Тяжело',mul:.85,win:200,th:4,p:[[-1,0],[12,0],[12,3],[1,3],[1,6],[12,6],[12,8],[14,8]],
+  obj:[{k:'tree',x:2,z:1},{k:'tree',x:6,z:1},{k:'snow',x:9,z:1},{k:'tree',x:13,z:2},{k:'snow',x:5,z:4},{k:'tree',x:9,z:4},{k:'tree',x:0,z:5},{k:'snow',x:3,z:7},{k:'tree',x:7,z:8},{k:'snow',x:11,z:7},{k:'ball',x:13,z:5,sx:1.4,sy:1.4,sz:1.4,c:'#ffffff'}]}
 ];
+for(const m of MAPS)if(m.obj){m.obj.forEach(q=>Object.assign(q,{y:q.y||0,sx:q.sx||1,sy:q.sy||1,sz:q.sz||1,ry:q.ry||0,c:q.c||'#c98b4f'}));m.dec=m.obj.map(q=>[q.x,q.z])}
+const TPL=[
+ {n:'Базплейт',th:0,fl:5,c:['#5fae4c','#68b955'],obj:[]},
+ {n:'Снежная',th:4,fl:4,c:['#f2f8ff','#dcebfa'],obj:[{k:'tree',x:0,z:0},{k:'tree',x:13,z:0},{k:'snow',x:3,z:0},{k:'tree',x:7,z:8},{k:'snow',x:12,z:8},{k:'tree',x:0,z:8},{k:'ball',x:13,z:4,sx:1.4,sy:1.4,sz:1.4,c:'#ffffff'}]},
+ {n:'Лобби',th:5,fl:3,c:['#f4efe2','#e8dfc9'],obj:[{k:'cube',x:0,z:7,sx:2,sy:.6,sz:1.2,c:'#2f7bff'},{k:'cube',x:0,z:8.4,sx:2,sy:1,sz:.4,c:'#2f7bff'},{k:'cube',x:12,z:7,sx:2,sy:.6,sz:1.2,c:'#8c6bff'},{k:'cube',x:12,z:8.4,sx:2,sy:1,sz:.4,c:'#8c6bff'},{k:'cone',x:0,z:0,sx:.8,sy:1.4,sz:.8,c:'#2fa866'},{k:'cone',x:13,z:0,sx:.8,sy:1.4,sz:.8,c:'#2fa866'},{k:'star',x:6,z:8}]},
+ {n:'Ночь',th:3,fl:2,c:['#4c5da2','#44549a'],obj:[{k:'pump',x:0,z:0},{k:'pump',x:13,z:8},{k:'star',x:13,z:0},{k:'star',x:0,z:8}]},
+ {n:'Вулкан',th:1,fl:6,c:['#5a2a2a','#4a2222'],obj:[{k:'cone',x:0,z:8,sx:2.4,sy:2.6,sz:2.4,c:'#3a1a1a'},{k:'cone',x:13,z:0,sx:2,sy:2,sz:2,c:'#3a1a1a'},{k:'ball',x:7,z:8,sx:.9,sy:.7,sz:.9,c:'#ff7a1a'}]}
+];
+for(const t of TPL)t.obj.forEach(q=>Object.assign(q,{y:q.y||0,sx:q.sx||1,sy:q.sy||1,sz:q.sz||1,ry:q.ry||0,c:q.c||'#c98b4f'}));
 const W=14,H=9;
 const WAVES=[[['sock',8,.9]],[['sock',13,.7]],[['sock',8,.7],['clock',6,.6]],[['iron',4,1.6],['sock',10,.5]],[['clock',16,.45]],[['iron',7,1.2],['clock',8,.5]],[['vac',4,1.6],['sock',18,.4]],[['sofa',1,1],['sock',10,.8]],[['fridge',3,2.6],['clock',14,.4]],[['iron',14,.7],['vac',4,1.4]],[['clock',32,.27]],[['fridge',6,1.8],['vac',5,1.2]],[['iron',22,.45],['sock',26,.25]],[['sofa',2,5],['fridge',5,1.8],['clock',20,.4]],[['wash',1,1],['vac',6,2],['iron',14,1]]];
+const endless=w=>{const m=1+.35*Math.floor((w-1)/WAVES.length);return WAVES[(w-1)%WAVES.length].map(([k,n,g])=>[k,Math.ceil(n*m),Math.max(.22,g*.92)])};
 class Sim{
   constructor(map,own){this.map=MAPS[map];this.mi=map;this.own=own;this.money=320;this.life=20;this.wave=0;this.units=[];this.foes=[];this.q=[];this.t=0;this.ev=[];this.on=false;this.over=null;this.id=1;const P=this.map.p;this.seg=[];this.len=0;this.road=new Set();
     for(let i=1;i<P.length;i++){const[a,b]=P[i-1],[c,d]=P[i],l=Math.abs(c-a)+Math.abs(d-b);this.seg.push({a,b,dx:Math.sign(c-a),dz:Math.sign(d-b),l,s:this.len});this.len+=l;for(let k=0;k<=l;k++)this.road.add((a+Math.sign(c-a)*k)+','+(b+Math.sign(d-b)*k))}this.blk=new Set((this.map.dec||[]).map(q=>q[0]+','+q[1]))}
@@ -59,7 +73,7 @@ class Sim{
   up(u){const c=this.upCost(u);if(!c||this.money<c||this.over)return false;this.money-=c;u.spent+=c;u.lv++;this.ev.push(['up',u]);return true}
   sell(u){if(this.over)return;this.money+=Math.floor(u.spent*.6);this.units=this.units.filter(x=>x!==u);this.ev.push(['sell',u])}
   stat(u){const U=UNITS[u.k];return{dmg:U.dmg*[1,1.7,2.8,4.6][u.lv-1],r:U.r+(U.r?.35*(u.lv-1):0),cd:U.cd*[1,.94,.88,.8][u.lv-1],inc:(U.inc||0)*[1,1.7,2.6,3.8][u.lv-1]}}
-  next(){if(this.on||this.over||this.wave>=WAVES.length)return;this.wave++;this.on=true;let t=0;this.wt=0;this.q=[];for(const[k,n,g]of WAVES[this.wave-1]){let s=t;for(let i=0;i<n;i++)this.q.push({k,t:s+=g});t+=1.5}for(const[cx,cz,cw,cn]of(this.map.circ||[]))if(cw===this.wave){const d=this.dist(cx,cz);for(let i=0;i<cn;i++)this.q.push({k:'sock',t:.5+i*.45,d})}this.q.sort((a,b)=>a.t-b.t);this.ev.push(['wave',this.wave])}
+  next(){if(this.on||this.over||this.wave>=WAVES.length&&!this.inf)return;this.wave++;this.on=true;let t=0;this.wt=0;this.q=[];for(const[k,n,g]of this.wave<=WAVES.length?WAVES[this.wave-1]:endless(this.wave)){let s=t;for(let i=0;i<n;i++)this.q.push({k,t:s+=g});t+=1.5}for(const[cx,cz,cw,cn]of(this.map.circ||[]))if(cw===this.wave){const d=this.dist(cx,cz);for(let i=0;i<cn;i++)this.q.push({k:'sock',t:.5+i*.45,d})}this.q.sort((a,b)=>a.t-b.t);this.ev.push(['wave',this.wave])}
   spawn(k,d=0){const F=FOES[k],hp=F.hp*this.map.mul*(1+.17*(this.wave-1)+.012*(this.wave-1)**2);this.foes.push({id:this.id++,k,d,hp,max:hp,slow:0,sp:3})}
   hurt(f,dmg,ap){if(f.hp<=0)return;const a=ap?0:(FOES[f.k].arm||0)*(1+.04*this.wave);f.hp-=Math.max(dmg*.2,dmg-a);if(f.hp<=0){const g=FOES[f.k].g;this.money+=g;this.ev.push(['die',f,g])}}
   // тапок возмездия: бьёт всех на дороге разом
@@ -75,7 +89,7 @@ class Sim{
       let hit=[f];if(U.t==='melee')hit=L;else if(U.t==='slow'){hit=L;L.forEach(g=>g.slow=1.1+.25*u.lv)}else if(U.t==='multi')hit=L.slice(0,3);else if(U.t==='splash')hit=this.foes.filter(g=>g.hp>0&&g.x!=null&&Math.hypot(g.x-f.x,g.z-f.z)<=U.sp);else if(U.t==='line'){const vx=Math.sin(u.face),vz=Math.cos(u.face);hit=L.filter(g=>{const x=g.x-u.x,z=g.z-u.z;return x*vx+z*vz>0&&Math.abs(x*vz-z*vx)<.8})}
       this.ev.push(['hit',u,hit.map(g=>({id:g.id,x:g.x,z:g.z,s:FOES[g.k].s})),U.t]);for(const g of hit)this.hurt(g,dm,U.ap)}
     this.foes=this.foes.filter(f=>f.hp>0);
-    if(this.on&&!this.q.length&&!this.foes.length){this.on=false;let b=70+this.wave*12;for(const u of this.units)b+=Math.round(this.stat(u).inc);this.money+=b;this.ev.push(['clear',this.wave,b]);if(this.wave>=WAVES.length){this.over='win';this.ev.push(['win'])}}}
+    if(this.on&&!this.q.length&&!this.foes.length){this.on=false;let b=70+this.wave*12;for(const u of this.units)b+=Math.round(this.stat(u).inc);this.money+=b;this.ev.push(['clear',this.wave,b]);if(this.wave>=WAVES.length&&!this.inf){this.over='win';this.ev.push(['win'])}}}
 }
-const O={UNITS,FOES,MAPS,WAVES,Sim,W,H,DECO};if(typeof module!=='undefined')module.exports=O;else root.TD_TD=O;
+const O={UNITS,FOES,MAPS,WAVES,Sim,W,H,DECO,TPL};if(typeof module!=='undefined')module.exports=O;else root.TD_TD=O;
 })(this);

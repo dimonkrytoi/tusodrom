@@ -29,6 +29,7 @@ function open(T,o){const Th=th(),W=14,H=9;
  const fc=document.createElement('canvas');fc.width=W*32;fc.height=H*32;const fx=fc.getContext('2d');for(let i=0;i<W;i++)for(let j=0;j<H;j++){fx.fillStyle=(i+j)%2?'#5fae4c':'#68b955';fx.fillRect(i*32,j*32,32,32)}
  const ft=new Th.CanvasTexture(fc);ft.magFilter=Th.NearestFilter;
  const base=new Th.Mesh(new Th.BoxGeometry(W,.4,H),[M('#5a8f4a'),M('#5a8f4a'),new Th.MeshStandardMaterial({map:ft,roughness:.8}),M('#5a8f4a'),M('#5a8f4a'),M('#5a8f4a')]);base.position.y=-.2;base.receiveShadow=true;s.add(base);
+const TPL=root.TD_TD.TPL;function paint(i){const t=TPL[i]||TPL[0];fx.clearRect(0,0,fc.width,fc.height);for(let a=0;a<W;a++)for(let b=0;b<H;b++){fx.fillStyle=(a+b)%2?t.c[0]:t.c[1];fx.fillRect(a*32,b*32,32,32)}ft.needsUpdate=true;sc.theme(t.th)}
  const roadG=new Th.Group(),objG=new Th.Group(),circG=new Th.Group();s.add(roadG,objG,circG);
  const sel=new Th.BoxHelper(new Th.Object3D(),'#ffe14a');sel.visible=false;s.add(sel);
  const cell=new Th.Mesh(new Th.BoxGeometry(.96,.05,.96),new Th.MeshBasicMaterial({color:'#2fd27a',transparent:true,opacity:.5}));cell.visible=false;s.add(cell);
@@ -46,7 +47,7 @@ function open(T,o){const Th=th(),W=14,H=9;
  const pendName=()=>pend==='circle'?'круг-призыв':PARTS[pend]?PARTS[pend][0]:(root.TD_TD.DECO[pend]||{n:'вещь'}).n;
  // панели
  function bar(){const b=host.querySelector('#stb'),t=(k,l)=>`<button style="${bs};${tool===k?bsa:''}" data-t="${k}">${l}</button>`;
-  b.innerHTML=t('sel','↔ Двигать')+t('scale','⤢ Размер')+t('rot','⟳ Поворот')+t('road','🛣 Дорога')+`<button style="${bs}" data-a="undo">↶ Назад</button><button style="${bs}" data-a="del">🗑</button><button style="${bs}" data-a="dup">⧉</button><span style="flex:1"></span><button style="${bs}" data-a="models">🎨 Модельки</button><button style="${bs}" data-a="play">▶ Тест</button><button style="${bs};${bsa}" data-a="save">💾 Выпустить</button><button style="${bs}" data-a="close">✕</button>`}
+  b.innerHTML=`<select id="sttpl" aria-label="Карта" style="min-height:34px">${TPL.map((q,i)=>`<option value="${i}" ${(T.tpl||0)===i?'selected':''}>🗺 ${q.n}</option>`).join('')}</select>`+t('sel','↔ Двигать')+t('scale','⤢ Размер')+t('rot','⟳ Поворот')+t('road','🛣 Дорога')+`<button style="${bs}" data-a="undo">↶ Назад</button><button style="${bs}" data-a="del">🗑</button><button style="${bs}" data-a="dup">⧉</button><span style="flex:1"></span><button style="${bs}" data-a="models">🎨 Модельки</button><button style="${bs}" data-a="play">▶ Тест</button><button style="${bs};${bsa}" data-a="save">💾 Выпустить</button><button style="${bs}" data-a="close">✕</button>`}
  function toolbox(){const L=host.querySelector('#stl'),B=o.tb(),D=root.TD_TD.DECO,hol={};for(const[k,v]of Object.entries(D))(hol[v.h]=hol[v.h]||[]).push([k,v.e+' '+v.n]);if(B&&B.items)for(const it of B.items)(hol[it.hol]=hol[it.hol]||[]).push([it.id,'🧩 '+it.name]);
   const bt=(k,t)=>`<button style="${bs};width:100%;text-align:left;${pend===k?bsa:''}" data-p="${k}">${t}</button>`;
   let h='<b>Тулбокс</b><div style="opacity:.7;font-size:12px;margin:4px 0">Блоки</div>'+Object.entries(PARTS).map(([k,v])=>bt(k,v[1]+' '+v[0])).join('');
@@ -61,6 +62,7 @@ function open(T,o){const Th=th(),W=14,H=9;
  // действия
  const act={undo,del:()=>{if(!cur)return;push();T.obj.splice(T.obj.indexOf(cur),1);cur=null;rebuild()},dup:()=>{if(!cur||T.obj.length>=80)return;push();const q={...cur,x:Math.min(13.5,cur.x+1)};T.obj.push(q);cur=q;rebuild()},
   close:()=>o.close(),save:()=>o.save(),play:()=>o.play(),models:()=>o.models(),mine:()=>o.mine()};
+ host.querySelector('#stb').onchange=e=>{if(e.target.id!=='sttpl')return;const i=+e.target.value;T.tpl=i;paint(i);if(!T.obj.length&&TPL[i].obj.length){push();T.obj=TPL[i].obj.map(q=>({...q}));rebuild()}else o.toast('Карта сменилась. Объекты не тронул')};
  host.querySelector('#stb').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t){tool=b.dataset.t;pend=null;bar();toolbox();hint()}else if(b.dataset.a)act[b.dataset.a]()};
  // камера
  const ray=new Th.Raycaster(),pl=new Th.Plane(new Th.Vector3(0,1,0),0),V=new Th.Vector3();
@@ -89,7 +91,7 @@ function open(T,o){const Th=th(),W=14,H=9;
  const key=e=>{if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName))return;if(e.key==='Delete'||e.key==='Backspace'){act.del();e.preventDefault()}else if((e.ctrlKey||e.metaKey)&&e.key==='z'){undo();e.preventDefault()}else if((e.ctrlKey||e.metaKey)&&e.key==='d'){act.dup();e.preventDefault()}else if(cur&&/Arrow/.test(e.key)){push();const d=.5;if(e.key==='ArrowLeft')cur.x=num(cur.x-d,-.5,13.5,cur.x);if(e.key==='ArrowRight')cur.x=num(cur.x+d,-.5,13.5,cur.x);if(e.key==='ArrowUp')cur.z=num(cur.z-d,-.5,8.5,cur.z);if(e.key==='ArrowDown')cur.z=num(cur.z+d,-.5,8.5,cur.z);rebuild();e.preventDefault()}};
  addEventListener('keydown',key);
  let raf=0;const loop=()=>{if(dead)return;raf=requestAnimationFrame(loop);sc.cam.position.set(Math.sin(yaw)*Math.cos(pit)*dist,Math.sin(pit)*dist,Math.cos(yaw)*Math.cos(pit)*dist);sc.cam.lookAt(0,0,0);if(cur&&drag)sel.update();sc.r.render(s,sc.cam)};
- bar();toolbox();rebuild();loop();
+ paint(T.tpl||0);bar();toolbox();rebuild();loop();
  const ctl={scr(x,z,y=0){const v=new Th.Vector3(x-OX,y,z-OZ).project(sc.cam),b=cv.getBoundingClientRect();return[b.left+(v.x+1)/2*b.width,b.top+(1-v.y)/2*b.height]},refresh(){toolbox();rebuild()},free(){dead=1;cancelAnimationFrame(raf);removeEventListener('keydown',key);try{sc.free()}catch{}host.remove()}};root.TD_STUDIO.cur=ctl;return ctl}
 root.TD_STUDIO={mk,open,PARTS,PAL};
 })(window);

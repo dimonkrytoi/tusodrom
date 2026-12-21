@@ -1,7 +1,7 @@
 // 3D: игра в обби и студия. Нужны three.min.js и phys.js
 (function(){
 const T=THREE,{Phys}=TD_PHYS;
-const TH=[{n:'День',sky:['#5cc3ff','#d9f4ff'],sun:'#fff3d0',amb:'#bfe6ff',g:'#8a7a5a'},{n:'Вулкан',sky:['#3a1030','#ff7a3d'],sun:'#ffc08a',amb:'#ff9a7a',g:'#5a2030'},{n:'Закат',sky:['#6a4bd0','#ffb08f'],sun:'#ffd9a0',amb:'#d8b8ff',g:'#7a4a6a'},{n:'Ночь',sky:['#0d1035','#3b4a9a'],sun:'#c8d4ff',amb:'#7a86d8',g:'#22244a'}];
+const TH=[{n:'День',sky:['#5cc3ff','#d9f4ff'],sun:'#fff3d0',amb:'#bfe6ff',g:'#8a7a5a'},{n:'Вулкан',sky:['#3a1030','#ff7a3d'],sun:'#ffc08a',amb:'#ff9a7a',g:'#5a2030'},{n:'Закат',sky:['#6a4bd0','#ffb08f'],sun:'#ffd9a0',amb:'#d8b8ff',g:'#7a4a6a'},{n:'Ночь',sky:['#0d1035','#3b4a9a'],sun:'#c8d4ff',amb:'#7a86d8',g:'#22244a'},{n:'Снег',sky:['#8fc4f0','#ffffff'],sun:'#ffffff',amb:'#e4f2ff',g:'#9fb0c4'},{n:'Лобби',sky:['#ff9fd8','#fff0c4'],sun:'#fff3d0',amb:'#ffe9ff',g:'#a88a8a'}];
 const set=()=>window.TD_SET||{sens:1,inv:false,lock:true,follow:true};
 const geo={box:new T.BoxGeometry(1,1,1)};geo.edge=new T.EdgesGeometry(geo.box);
 function skyTex(a,b){const c=document.createElement('canvas');c.width=4;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,a);g.addColorStop(.85,b);x.fillStyle=g;x.fillRect(0,0,4,256);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
