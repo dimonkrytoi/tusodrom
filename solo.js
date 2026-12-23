@@ -3,12 +3,12 @@
 const T=THREE,{Scene,Play,buddy,box}=TD_WORLD,rnd=Math.random,COL=['#ffd02e','#ff8fb1','#7ad7ff','#b79bff','#ffb15c','#2fd27a'];
 const INFO={
  runner:{n:'Беги, дурак',d:'Три дорожки, стены и барьеры. Чем дальше, тем быстрее. Звёзды дают +10, синий щит спасает один раз.',u:'м',h:'A и D — дорожка, пробел — прыжок. На телефоне свайпай'},
- floor:{n:'Пол исчезает',d:'Плитки пропадают под ногами, внизу ещё два этажа. Не стой на месте.',u:'с',h:'WASD и пробел, Shift — бег, мышью крутишь камеру',stick:1},
- rain:{n:'Дождь из хлама',d:'С неба падают ящики. Смотри на красные круги и вали оттуда. Синий кубик — щит на один удар.',u:'с',h:'WASD и пробел, Shift — бег, мышью крутишь камеру',stick:1},
+ floor:{n:'Пол исчезает',d:'Плитки пропадают под ногами, внизу ещё два этажа. Не стой на месте.',u:'с',h:'WASD и пробел, Shift — бег, правой кнопкой мыши крутишь камеру',stick:1},
+ rain:{n:'Дождь из хлама',d:'С неба падают ящики. Смотри на красные круги и вали оттуда. Синий кубик — щит на один удар.',u:'с',h:'WASD и пробел, Shift — бег, правой кнопкой мыши крутишь камеру',stick:1},
  jet:{n:'Джетпак',d:'Держи кнопку — летишь вверх, отпустил — падаешь. Пролезай в дыры, монета даёт ещё +1.',u:'дыр',l:'дыры',h:'Держи пробел, мышь или палец, чтобы лететь вверх'},
  stack:{n:'Криворукий строитель',d:'Роняй плиты ровно друг на друга. Промазал — кусок отвалился.',u:'эт.',h:'Пробел, клик или тап — уронить плиту'}
 };
-const mesh=(w,h,d,c,e)=>{const m=new T.Mesh(box,new T.MeshStandardMaterial({color:c,roughness:.7,...(e?{emissive:c,emissiveIntensity:.5}:{})}));m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;return m};
+const mesh=(w,h,d,c,e)=>{const m=new T.Mesh(TD_WORLD.rbx(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.7,...(e?{emissive:c,emissiveIntensity:.5}:{})}));m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;return m};
 // общий цикл для игр без физики обби
 class Base{
   constructor(cv,o,th){this.o=o;this.sc=new Scene(cv,th);this.s=this.sc.s;this.cam=this.sc.cam;this.t=0;this.pts=0;this.ac=new AbortController();this.S={signal:this.ac.signal};this.cv=cv;this.last=performance.now();const f=n=>{this.raf=requestAnimationFrame(f);const dt=Math.min(.05,(n-this.last)/1000);this.last=n;if(!this.hold)this.step(dt);this.sc.r.render(this.s,this.cam)};this.raf=requestAnimationFrame(f)}

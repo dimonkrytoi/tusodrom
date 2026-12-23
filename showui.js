@@ -2,7 +2,7 @@
 window.TD_SHOWUI=A=>{
 const{S,$,esc,ava,I,put,call,raw,toast,snd,noise,fmt}=A,T=THREE,D=TD_SHOW,{buddy,label,box}=TD_WORLD,me=()=>S.me.id,OX=D.OX;
 let R=null;
-const IS={show1:1,show2:1},mesh=(c,w,h,d,e)=>{const m=new T.Mesh(box,new T.MeshStandardMaterial({color:c,roughness:.6,...(e?{emissive:c,emissiveIntensity:e}:{})}));m.scale.set(w,h,d);return m},ball=(c,r,x,y,z,sy=1)=>{const m=new T.Mesh(new T.SphereGeometry(r,22,16),new T.MeshStandardMaterial({color:c,roughness:.55}));m.position.set(x,y,z);m.scale.y=sy;return m};
+const IS={show1:1,show2:1},mesh=(c,w,h,d,e)=>{const m=new T.Mesh(TD_WORLD.rbx(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.6,...(e?{emissive:c,emissiveIntensity:e}:{})}));m.scale.set(w,h,d);return m},ball=(c,r,x,y,z,sy=1)=>{const m=new T.Mesh(new T.SphereGeometry(r,22,16),new T.MeshStandardMaterial({color:c,roughness:.55}));m.position.set(x,y,z);m.scale.y=sy;return m};
 const nick=u=>(S.room.players.find(p=>p.uid===u)||{nick:'Вышел'}).nick,pl=u=>S.room.players.find(p=>p.uid===u);
 const LOOK={in:{s:'s4',p:'p3',b:'b0',a:'a0'},front:{h:'h8',s:'s8',p:'p1',b:'b2'},guard:{h:'h5',s:'s1',p:'p1',b:'b0'}};
 const gnd=k=>!k||['light','hall','mingle'].includes(D.INFO[k].a),top=g=>R.top!=null?R.top:g.me==='dead'||g.me==='front'&&!gnd(g.k);

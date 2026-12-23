@@ -10,7 +10,10 @@ const CK_CAP=150,CK_CAP_PLUS=600;
 const buyable=k=>{const x=Object.hasOwn(IT.ALL,k)&&IT.ALL[k];return!!x&&x.c>=60&&!(IT.LIM&&Object.hasOwn(IT.LIM,k))&&!(IT.PLUS||[]).includes(k)&&k[0]!=='u'};
 const pigs=h=>h.db.pigs||(h.db.pigs={});
 const pview=(h,p,id)=>{const o=h.db.users[p.own],t=h.db.users[p.to],sum=Object.values(p.have).reduce((a,b)=>a+b,0);return{id:p.id,k:p.k,n:IT.ALL[p.k]?IT.ALL[p.k].n:p.k,price:p.price,sum,own:o?o.nick:'?',to:t?t.nick:'?',mine:p.have[id]||0,my:p.own===id,toMe:p.to===id}};
+// новогодний календарь: 17 окошек с 22 декабря по 7 января. Число — тубаксы, строка — вещь. Пропущенные дни можно открыть позже
+const NY=[60,80,100,'h47',120,120,150,150,200,'s47',300,150,150,'a47',200,200,'b47'],nyNow=(t=Date.now()+OFF)=>{const d=new Date(t),y=d.getUTCFullYear()-(d.getUTCMonth()<6?1:0);return{y,i:Math.floor((t-Date.UTC(y,11,22))/864e5)}},nyV=u=>{const{y,i}=nyNow();return i<0||i>=NY.length?null:{i,o:u.ny&&u.ny.y===y?u.ny.o:[],L:NY}};
 const run={
+ 'ex.ny'({u,m,id,fail}){const v=nyV(u),i=m.i;if(!v)fail('Календарь работает с 22 декабря по 7 января');if(!Number.isInteger(i)||i<0||i>v.i)fail('Это окошко ещё закрыто, не подглядывай');if(v.o.includes(i))fail('Тут уже пусто');const g=NY[i];u.ny={y:nyNow().y,o:[...v.o,i]};let got=0;if(typeof g==='string'&&!u.inv.includes(g))u.inv.push(g);else{got=typeof g==='number'?g:300;u.coins+=got}this.dirty();this.touch(id);return{got,k:got?null:g,n:got?'':IT.ALL[g].n}},
  // кликер: 1 клик = 0.01 тубакса, с ТусоПлюс 0.1, за день не больше потолка
  'ex.click'({u,m,id,c}){const now=Date.now(),dt=Math.min(10000,now-(c.ckT||now-1000));c.ckT=now;const n=Math.floor(num(m.n,0,200)),k=Math.min(n,Math.ceil(dt/1000*14)+3);const d=dayNo();if(u.ckd!==d){u.ckd=d;u.ckn=0}const cap=plus(u)?CK_CAP_PLUS:CK_CAP;let got=0;if(k>0&&u.ckn<cap){u.ckm=(u.ckm||0)+k*(plus(u)?10:1);const w=Math.min(cap-u.ckn,Math.floor(u.ckm/100));if(w>0){u.ckm-=w*100;u.ckn+=w;u.coins+=w;got=w}if(u.ckn>=cap)u.ckm=0;if(got){this.dirty();this.touch(id)}}return{got,coins:u.coins,left:Math.max(0,cap-u.ckn),cap,plus:plus(u),rate:plus(u)?.1:.01,pr:u.ckm||0}},
  // общие копилки на вещь из магазина
@@ -39,6 +42,6 @@ const run={
 };
 function topInf(h){const I=h.db.inf||{};return Object.entries(I).filter(([k])=>h.db.users[k]).sort((a,b)=>b[1].w-a[1].w).slice(0,10).map(([k,v])=>({n:h.db.users[k].nick,w:v.w}))}
 // чат-команды в комнате
-function chatCmd(r,u,x,clean){const p=x.slice(1).split(' '),k=p[0].toLowerCase(),a=p.slice(1).join(' ').trim();if(k==='roll'){const n=Math.max(2,Math.min(1000,Math.floor(+p[1])||100));r.say(`🎲 ${u.nick} выбил ${1+Math.floor(Math.random()*n)} из ${n}`)}else if(k==='dance')r.say(`💃 ${u.nick} танцует`);else if(k==='me'){if(!a)throw{user:'Напиши, что ты делаешь: /me чешет нос'};r.say(`* ${u.nick} ${r.priv?a:clean(a)}`)}else throw{user:'Команды: /roll, /me текст, /dance'};r.sync()}
-const O={run,chatCmd,CK_CAP,CK_CAP_PLUS};if(node)module.exports=O;else root.TD_EXTRA=O;
+function chatCmd(r,u,x,clean){const p=x.slice(1).split(' '),k=p[0].toLowerCase(),a=p.slice(1).join(' ').trim();if(k==='roll'){const n=Math.max(2,Math.min(1000,Math.floor(+p[1])||100));r.say(`🎲 ${u.nick} выбил ${1+Math.floor(Math.random()*n)} из ${n}`)}else if(k==='dance'){r.cast({ev:'emo',u:u.id,k:'floss'});r.say(`💃 ${u.nick} танцует`)}else if(k==='me'){if(!a)throw{user:'Напиши, что ты делаешь: /me чешет нос'};r.say(`* ${u.nick} ${r.priv?a:clean(a)}`)}else throw{user:'Команды: /roll, /me текст, /dance'};r.sync()}
+const O={NY,nyNow,nyV,run,chatCmd,CK_CAP,CK_CAP_PLUS};if(node)module.exports=O;else root.TD_EXTRA=O;
 })(this);

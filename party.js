@@ -34,7 +34,6 @@ const fields={};function field(tx,tz){const k=cell(tx,tz);if(fields[k])return fi
   for(let i=0;i<q.length;i++){const c=q[i],x=c%GW,z=c/GW|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Z=z+b;if(X<0||Z<0||X>=GW||Z>=GH)continue;const n=X+Z*GW;if(block[n]||f[n]>=0)continue;f[n]=f[c]+1;q.push(n)}}return fields[k]=f}
 const sees=(a,b)=>{const L=Math.hypot(a[0]-b[0],a[2]-b[2]),n=Math.ceil(L*2);for(let i=1;i<n;i++){const x=a[0]+(b[0]-a[0])*i/n,z=a[2]+(b[2]-a[2])*i/n;if(WALL.some(([p,q,w,d])=>Math.abs(x-p)<w/2&&Math.abs(z-q)<d/2))return false}return true};
 // ── темы «Подиума»: подходящие вещи и цвета нравятся судьям ──
-const THEME=[['Королевский бал',['h12','p11','p12','s8','s11','r3','r8','r10','o4','a1','b2','a5','s15']],['Пляж',['h15','p3','s4','s16','f5','o5','a3','a6','r2','p10','h21']],['Хэллоуин',['f6','f8','h9','b6','s14','p6','h18','a4','h13','r4','o3']],['Космос',['b7','s10','p8','h19','o6','a4','r7','f9','s17']],['Спорт',['h3','s7','p3','p4','o1','o2','s4','a7','r5','h14']],['Ферма',['h15','p0','s5','p5','o3','a5','h1','r5','s18','p13']],['Рок-концерт',['r4','r7','b3','s7','p1','o3','a2','f5','f8','s14']],['Сладкая жизнь',['h20','s6','p10','a3','r9','r5','o4','f10','s16','p14','b10']],['Супергерой',['b2','s7','h17','p4','f5','o6','s17','s11','a4']],['Зима',['h4','s13','p1','o3','b1','a3','h7','r3','s19']],['Сказочный лес',['h7','h16','b5','p11','a5','s18','r8','r9','h18','b11','p14','a4']],['Что попало',[]]];
 
 // ── правила. x — помощники из engine.js ──
 function logic({pick,rnd,shuffle,num,str,norm,IT}){
@@ -115,20 +114,8 @@ L.rat={
   left(r,p){const g=r.g;if(!g.dead.includes(p.uid))g.dead.push(p.uid);if(!g.known.includes(p.uid))g.known.push(p.uid);this.over(r)},
   view(r,id){const g=r.g,now=Date.now(),e=r.phase==='end',rat=g.rats.includes(id),dead=g.dead.includes(id);return{rat,mates:rat||e?g.rats:[],dead,known:dead||e?g.dead:g.known,gone:g.dead,todo:g.todo[id],prog:this.prog(r),body:g.body.map(b=>({u:b.u,x:b.x,z:b.z})),pos:g.pos,at:g.spawn[id],seat:g.seat,cool:rat?Math.max(0,g.cool[id]-now):0,sab:rat?Math.max(0,g.sab-now):0,dark:Math.max(0,g.dark-now),btn:!!g.btn[id],call:g.call,voted:Object.keys(g.vote||{}),vote:(g.vote||{})[id],votes:g.stage==='res'?g.vote:null,exp:g.exp,expRat:g.exp?g.rats.includes(g.exp):false,win:g.win,why:g.why}}
 };
-L.podium={
-  start(r){const g=r.g;g.n=0;g.th=shuffle(THEME).slice(0,r.o('n'));this.next(r)},
-  next(r){const g=r.g;if(g.n>=g.th.length)return r.end();g.t=g.th[g.n++];g.look={};g.star={};g.sum={};g.rdy=[];r.players.forEach(p=>g.look[p.uid]=IT.clean({sk:p.av.sk,r:p.av.r,f:p.av.f},null));r.stage('dress',r.o('sec')*1000,()=>this.walk(r));
-    r.bots().forEach(b=>r.after(9000+rnd(16000),()=>{const a=IT.rand();for(const i of shuffle(g.t[1]))if(Math.random()<.75){const x=IT.ALL[i];if(x)a[x.k]=i}a.c='c0';g.look[b.uid]=IT.clean(a,null);this.ready(r,b.uid);r.sync()}))},
-  ready(r,u){const g=r.g;if(!g.rdy.includes(u))g.rdy.push(u);if(g.stage==='dress'&&r.players.every(p=>g.rdy.includes(p.uid)||!p.on))this.walk(r)},
-  walk(r){const g=r.g;g.q=shuffle(r.players.map(p=>p.uid));g.i=-1;this.step(r)},
-  step(r){const g=r.g;do g.i++;while(g.i<g.q.length&&!r.pl(g.q[g.i]));if(g.i>=g.q.length)return this.res(r);const who=g.q[g.i];g.star[who]={};r.stage('walk',10000,()=>{this.step(r);r.sync()});if(r.pl(who).bot)for(const t of[3900,5600])r.after(t,()=>r.cast({ev:'fx',k:'pose',v:rnd(4)}));const hit=g.t[1].filter(i=>Object.values(g.look[who]).includes(i)).length;r.bots().filter(b=>b.uid!==who).forEach(b=>r.after(2500+rnd(5000),()=>{g.star[who][b.uid]=Math.max(1,Math.min(5,Math.round(1.6+(g.t[1].length?hit*.55:1.6)+Math.random()*1.6)));r.sync()}));r.sync()},
-  res(r){const g=r.g;g.top=r.players.map(p=>{const v=Object.values(g.star[p.uid]||{}),s=v.reduce((a,b)=>a+b,0)/(v.length||1)+(v.length&&r.has(p.uid,'g_podium')?.4:0);return{u:p.uid,s:+s.toFixed(1),look:g.look[p.uid]}}).sort((a,b)=>b.s-a.s);g.top.forEach((t,i)=>{const p=r.pl(t.u);p.score+=Math.round(t.s*20)+[40,20,10][i]*(i<3?1:0)||Math.round(t.s*20)});r.stage('res',9000,()=>{this.next(r);r.sync()});r.sync()},
-  act(r,p,m){const g=r.g;if(m.a==='look'&&g.stage==='dress'){const u=r.hub.db.users[p.uid],a=IT.clean(m.v,null);for(const k in a){const x=IT.ALL[a[k]];if(x&&x.c<0&&!(u&&u.inv.includes(x.id)))a[k]=IT.DEF[k]}g.look[p.uid]=a;return}if(m.a==='ready'&&g.stage==='dress'){this.ready(r,p.uid);r.sync()}if(m.a==='pose'&&g.stage==='walk'&&g.q[g.i]===p.uid){const now=Date.now();if(now-(g.pz||0)<900)return;g.pz=now;r.cast({ev:'fx',k:'pose',v:Math.max(0,Math.min(3,m.v|0))});return}if(m.a==='star'&&g.stage==='walk'){const w=g.q[g.i];if(w===p.uid)return'За себя голосовать нельзя, хитрюга';g.star[w][p.uid]=num(m.v,1,5,3)|0;r.sync()}},
-  left(r,p){const g=r.g;if(g.stage==='dress')this.ready(r,p.uid);else if(g.stage==='walk'&&g.q[g.i]===p.uid)this.step(r)},
-  view(r,id){const g=r.g,w=g.stage==='walk'?g.q[g.i]:null;return{n:g.n,of:g.th.length,th:g.t[0],look:g.look[id],rdy:g.rdy,who:w,wl:w?g.look[w]:null,my:w?(g.star[w]||{})[id]:null,vc:w?Object.keys(g.star[w]||{}).length:0,top:['res','end'].includes(g.stage)?g.top:null,key2:g.n+':'+g.i}}
-};
 return L}
 // почему сейчас нельзя говорить голосом
 function voice(r,u){const g=r.g;if(r.game==='mafia'){if(g.dead.includes(u))return'Мёртвые молчат';if(g.stage==='night')return'Ночь, город спит'}if(r.game==='rat'){if(g.dead.includes(u))return'Замороженные молчат';if(g.stage==='run')return'За работой молчат, говорят на собрании'}return''}
-const O={VENT,LOC,ROLES,MAP,THEME,logic,voice,sees};if(typeof module!=='undefined')module.exports=O;else root.TD_PARTY=O;
+const O={VENT,LOC,ROLES,MAP,logic,voice,sees};if(typeof module!=='undefined')module.exports=O;else root.TD_PARTY=O;
 })(this);

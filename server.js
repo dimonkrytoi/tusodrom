@@ -2,11 +2,12 @@
 // Запуск: node server.js (или двойной клик по online.bat). Нужен только Node.js, ничего ставить через npm не надо.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { Hub } = require('./engine.js');
+const ai = require('./ai.js'); // null, если ключа нет: тогда ассистент строит сам, по словам
 
 const PORT = +process.env.PORT || 8080;
 const ROOT = __dirname;
 const DBF = process.env.TD_DB || path.join(ROOT, 'tusodrom-db.json');
-const HIDE = new Set(['server.js', 'online.bat', 'tusodrom-db.json', 'tusodrom-db.json.tmp', 'package.json']);
+const HIDE = new Set(['server.js', 'ai.js', 'PEREDACHA.md', 'online.bat', 'tusodrom-db.json', 'tusodrom-db.json.tmp', 'package.json']);
 
 // ── база. Если задан DATABASE_URL (бесплатный Postgres, например Neon), аккаунты лежат там и не пропадают.
 // Иначе один json-файл рядом с сервером (для запуска на своём компе).
@@ -51,7 +52,7 @@ const verify = (pw, h) => new Promise(ok => {
 const token = t => crypto.createHash('sha256').update('td-tok|' + t).digest('hex');
 
 let hub;
-const mkHub = db => hub = new Hub(db, { lock: true, save, hash, verify, token, newToken: () => crypto.randomBytes(24).toString('hex'), log: console.error });
+const mkHub = db => hub = new Hub(db, { lock: true, save, hash, verify, token, newToken: () => crypto.randomBytes(24).toString('hex'), log: console.error, ai });
 // на выходе сохраняем всё, что осталось
 const bye = async () => { try { if (hub) { pending = hub.db; if (tm) { clearTimeout(tm); tm = null; } await flush(); } } catch (e) { console.error(e); } process.exit(0); };
 process.on('SIGINT', bye); process.on('SIGTERM', bye);
@@ -134,6 +135,7 @@ store.load().then(db => {
   mkHub(db);
   server.listen(PORT, () => {
     console.log('Тусодром запущен: http://localhost:' + PORT);
+    console.log(ai ? `ИИ для студии: ${[...new Set(ai.chain.map(p => p.n))].join(', ')}, построек в день на игрока: ${ai.perPlayer}, на весь сайт: ${ai.perDay}` : 'ИИ для студии: ключа нет, ассистент строит по словам');
     console.log('Аккаунтов в базе: ' + Object.keys(hub.db.users || {}).length + (DB_URL ? ' (Postgres)' : ' (' + DBF + ')'));
   });
 }).catch(e => { console.error('Не смог открыть базу:', e.message); process.exit(1); });
